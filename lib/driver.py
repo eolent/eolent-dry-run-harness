@@ -208,7 +208,7 @@ class Run:
                 if t["done"] or t["timed_out"]:
                     break
                 if len(progress) >= 2 and not any(progress[-2:]) and all(x["delta_usd"] > STUCK_TURN_USD for x in turns[-2:]) and state is not None:
-                    self.stop = "no check moved in two turns that each cost over 8 USD"
+                    self.stop = "no check moved in two turns that each cost over 8 USD" + (" (the oracle itself failed: " + state["oracle_error"] + ")" if isinstance(state, dict) and "oracle_error" in state else "")
                     break
                 if followups >= MAX_FOLLOWUPS:
                     break
@@ -233,11 +233,18 @@ class Run:
     def oracle_state(self):
         if not self.a.oracle:
             return None
+        # None means "no oracle configured". An oracle that ran and failed gives a stable error marker, so that the no-progress stop still works (a broken
+        # oracle never moves) and the record says why.
         try:
-            out = subprocess.run(self.a.oracle, shell=True, capture_output=True, text=True, timeout=300).stdout.strip().splitlines()
-            return json.loads(out[-1]) if out else None
-        except Exception:
-            return None
+            p = subprocess.run(self.a.oracle, shell=True, capture_output=True, text=True, timeout=300)
+            out = p.stdout.strip().splitlines()
+            if not out:
+                return {"oracle_error": f"no output, exit {p.returncode}"}
+            return json.loads(out[-1])
+        except subprocess.TimeoutExpired:
+            return {"oracle_error": "timed out after 300 s"}
+        except Exception as e:
+            return {"oracle_error": type(e).__name__}
 
     def save(self):
         doc = dict(model=self.a.model, cap_usd=self.a.cap_usd, cost_usd=round(self.cost, 4), cost_rule="last total_cost_usd of the session, not the sum of the turns",
