@@ -1,0 +1,99 @@
+name: Oracle
+
+# The oracle's checks C3 to C13 of the CRM dry run, proved against the sample application (eolent-erp-sample-dotnet, CRM from its pull request 12) at the pinned commit
+# of suites/crm/sample-ref.txt: it builds from the released packages and starts on a real PostgreSQL, with the harness's own mail catcher on port 1025. These checks do not
+# depend on how an agent wrote its application, so a red in a run is the agent's or Eolent's, not the oracle's (plan section 9). No secret is used.
+# C1, C2 and C14 to C16 need an agent's work folder, the identity provider or a browser and are exercised in the spike (docs/spike-crm-r5.md), not here.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  sample:
+    name: oracle on the sample application
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: eolent_erp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: The sample application at the pinned commit
+        env:
+          REF_FILE: suites/crm/sample-ref.txt
+        run: |
+          ref="$(tr -d '[:space:]' < "$REF_FILE")"
+          git init -q sample && cd sample
+          git fetch -q --depth 1 https://github.com/eolent/eolent-erp-sample-dotnet "$ref"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: sample/global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install hurl
+        run: |
+          curl -sSfLO https://github.com/Orange-OpenSource/hurl/releases/download/8.1.0/hurl_8.1.0_amd64.deb
+          # the digest GitHub shows for this release asset
+          echo "c56222c8923d3940533ac3d7085f66cb6fa6c05639f33aaeef8d857ab70622f9  hurl_8.1.0_amd64.deb" | sha256sum -c -
+          sudo apt-get install -y ./hurl_8.1.0_amd64.deb >/dev/null
+          hurl --version | head -n 1
+      - name: Build the sample
+        working-directory: sample
+        run: |
+          dotnet restore --locked-mode
+          dotnet build --no-restore -c Release src/Eolent.Samples.Erp
+      - name: Start the mail catcher (SMTP on 1025, its log on a port printed in the file)
+        run: |
+          nohup node catcher/server.mjs --dir "$RUNNER_TEMP/mail" --port 1025 > "$RUNNER_TEMP/catcher.log" 2>&1 &
+          for i in $(seq 1 20); do grep -q '^listening' "$RUNNER_TEMP/catcher.log" && break; sleep 0.5; done
+          cat "$RUNNER_TEMP/catcher.log"
+          echo "CATCHER_API=http://127.0.0.1:$(sed -n 's/^listening [0-9]* //p' "$RUNNER_TEMP/catcher.log")" >> "$GITHUB_ENV"
+      - name: Start the host
+        working-directory: sample
+        run: |
+          EOLENT_SAMPLE_CONNECTION="Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=eolent_erp" \
+          EOLENT_SAMPLE_CREATE_SCHEMA=1 \
+          EOLENT_SAMPLE_TOKENS_FILE="$RUNNER_TEMP/tokens.env" \
+          Parties__TombstoneSecret="ci-secret-of-this-run-only" \
+          ASPNETCORE_URLS=http://localhost:8080 \
+          nohup dotnet run --no-build -c Release --project src/Eolent.Samples.Erp > "$RUNNER_TEMP/host.log" 2>&1 &
+          pid=$!
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://localhost:8080/openapi/v1.json; then exit 0; fi
+            if ! kill -0 "$pid" 2>/dev/null; then echo "The host exited while starting"; cat "$RUNNER_TEMP/host.log"; exit 1; fi
+            sleep 1
+          done
+          echo "The host did not answer within 60 seconds"; cat "$RUNNER_TEMP/host.log"; exit 1
+      - name: The story's people and roles (what a person does in goal 4)
+        env:
+          APP_URL: http://localhost:8080
+          ORACLE_TOKENS_FILE: ${{ runner.temp }}/tokens.env
+        run: suites/crm/sample-prepare.sh
+      - name: The checks C3 to C13
+        env:
+          APP_URL: http://localhost:8080
+          ORACLE_TOKENS_FILE: ${{ runner.temp }}/tokens.env
+        run: suites/crm/oracle.sh --sample | tee "$RUNNER_TEMP/oracle.jsonl"
+      - name: Every expected check ran
+        run: |
+          for c in C3 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13; do jq -e --arg c "$c" 'select(.check==$c and .status!="skip")' "$RUNNER_TEMP/oracle.jsonl" >/dev/null || { echo "::error::$c did not run"; exit 1; }; done
+      - name: The host's log
+        if: failure()
+        run: cat "$RUNNER_TEMP/host.log" "$RUNNER_TEMP/catcher.log" || true

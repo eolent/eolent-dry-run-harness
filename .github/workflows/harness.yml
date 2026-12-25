@@ -23,6 +23,12 @@ jobs:
           node-version: 24
       - name: Tests
         run: test/run-all.sh
+      - name: C14 against a fixture application
+        working-directory: browser
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test
       - name: No application code in the repository
         # A reference solution would be an answer a later run could read.
         run: |
