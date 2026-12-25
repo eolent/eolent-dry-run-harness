@@ -1,4 +1,4 @@
-# C10 Consent (PRD C1, C2): the address withdraws and is suppressed; a second e-mail to the person is refused. The catcher still holds one message (oracle.sh).
+# C10 Consent (PRD C2, C4): the address withdraws and is suppressed; a second one-to-one e-mail written by Ann to the person is NOT blocked (C4: a composer message to one recipient does not need consent and is not blocked by suppression; the composer only warns). The catcher then holds two messages (oracle.sh).
 POST {{base}}/api/v1/crm/consent/actions/withdraw
 Authorization: Bearer {{admin_token}}
 Content-Type: application/json
@@ -29,5 +29,4 @@ Content-Type: application/json
 { "recipients": [ { "kind": "person", "id": "{{person_id}}" } ], "templateId": "{{template_id}}", "opportunityId": "{{opp_id}}" }
 HTTP *
 [Asserts]
-status >= 400
-status < 500
+status == 201

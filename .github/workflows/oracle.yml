@@ -88,9 +88,6 @@ jobs:
         env:
           APP_URL: http://localhost:8080
           ORACLE_TOKENS_FILE: ${{ runner.temp }}/tokens.env
-          # C10 is a known disagreement between the task and the product's specification (PRD C4: a one-to-one message is not blocked by a suppression);
-          # it must keep failing, and the run fails if it ever passes, so that the disagreement is not forgotten. See docs/spike-crm-r5.md.
-          ORACLE_EXPECTED_FAIL: C10
         run: suites/crm/oracle.sh --sample | tee "$RUNNER_TEMP/oracle.jsonl"
       - name: Every expected check ran
         run: |

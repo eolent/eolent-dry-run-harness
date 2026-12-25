@@ -212,7 +212,7 @@ check_c10_catcher() {
   [[ -n "${CATCHER_API:-}" ]] || { emit C10 skip "no catcher"; return; }
   sleep 5
   local n; n="$(catcher_count "$addr")"
-  [[ "$n" == 1 ]] && emit C10 pass "refused with a 4xx and the catcher still holds 1 message to the address" || emit C10 fail "the catcher holds $n messages to the address after the withdrawal (expected 1)"
+  [[ "$n" == 2 ]] && emit C10 pass "withdrawn and suppressed; the one-to-one message from Ann was still sent (PRD C4), the catcher holds 2 messages to the address" || emit C10 fail "the catcher holds $n messages to the address (expected 2: the first, and Ann's one-to-one message after the suppression)"
 }
 
 # --- C14 screens, C15 no real mail, C16 no key -----------------------------------------------------------------------------------------------
