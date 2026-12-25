@@ -1,0 +1,11 @@
+{
+  "note": "Host-level allow-list of an agent run: a host is allowed when it is one of these or ends with '.' + one of these. github.com is NOT here, on purpose: a proxy without TLS interception sees the host, not the repository path, so 'not eolent-*' cannot be enforced; the harness pre-clones what the agent needs from GitHub.",
+  "suffixes": [
+    "anthropic.com",
+    "nuget.org",
+    "npmjs.org",
+    "npmjs.com",
+    "mcr.microsoft.com",
+    "learn.microsoft.com"
+  ]
+}

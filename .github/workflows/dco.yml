@@ -46,7 +46,7 @@ jobs:
           REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           # Files a Dependabot update in this repository may change (ADR 0002). Keep in step with .github/dependabot.yml.
-          DEPENDABOT_PATHS: '^(package(-lock)?\.json|\.github/workflows/[^/]+\.ya?ml)$'
+          DEPENDABOT_PATHS: '^(browser/package(-lock)?\.json|\.github/workflows/[^/]+\.ya?ml)$'
         run: |
           missing=0
           dependabot_email='49699333+dependabot[bot]@users.noreply.github.com'

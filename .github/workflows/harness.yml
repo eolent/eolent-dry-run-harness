@@ -1,0 +1,29 @@
+name: Harness
+
+# The scripts' own tests: the driver (cost rule, stop rules), the redaction and the leak check, the allow-list proxy, the mail catcher, the guards and the
+# docker shim. No agent, no model key, no identity provider.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    name: harness scripts
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Tests
+        run: test/run-all.sh
+      - name: No application code in the repository
+        # A reference solution would be an answer a later run could read.
+        run: |
+          if git ls-files | grep -E '\.(cs|csproj|sln|slnx|kt|java)$'; then echo "::error::code of an application is not kept in the harness"; exit 1; fi

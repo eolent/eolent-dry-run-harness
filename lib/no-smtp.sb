@@ -1,0 +1,7 @@
+;; The network-level guard of a dry run (macOS Seatbelt, no root needed): the run's processes may not open a TCP connection to the mail ports 25, 465
+;; and 587 of any host. Everything else is allowed. The mail catcher listens on a high loopback port (run.sh chooses it), which this does not touch.
+;; Used as: sandbox-exec -f lib/no-smtp.sb <command>   (lib/net-guard.sh proves it before every run; it does not cover Docker containers: the VM's
+;; processes are outside, which is why the identity provider's compose project is checked for mail settings by the oracle's C15.)
+(version 1)
+(allow default)
+(deny network-outbound (remote tcp "*:25") (remote tcp "*:465") (remote tcp "*:587"))
