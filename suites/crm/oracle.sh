@@ -196,6 +196,8 @@ check_c12() {
 
 # --- C9 / C10 the catcher side -----------------------------------------------------------------------------------------------------------------
 catcher_count() { curl -fsS -m 5 "$CATCHER_API/count?to=$1" 2>/dev/null | jq -r .count; }
+# wait_count ADDRESS N : polls the catcher for up to 30 seconds until it holds at least N messages to the address; prints the last count
+wait_count() { local n="" i; for i in $(seq 1 30); do n="$(catcher_count "$1")"; [[ "${n:-0}" -ge "$2" ]] && break; sleep 1; done; echo "${n:-0}"; }
 check_c9_catcher() {
   local addr; addr="$(var dana_email)"
   [[ -n "${CATCHER_API:-}" ]] || { emit C9 skip "no catcher"; return; }
@@ -210,8 +212,8 @@ check_c9_catcher() {
 check_c10_catcher() {
   local addr; addr="$(var dana_email)"
   [[ -n "${CATCHER_API:-}" ]] || { emit C10 skip "no catcher"; return; }
-  sleep 5
-  local n; n="$(catcher_count "$addr")"
+  local n; n="$(wait_count "$addr" 2)"; sleep 2   # a third message would be a failure too: a short look after the second
+  n="$(catcher_count "$addr")"
   [[ "$n" == 2 ]] && emit C10 pass "withdrawn and suppressed; the one-to-one message from Ann was still sent (PRD C4), the catcher holds 2 messages to the address" || emit C10 fail "the catcher holds $n messages to the address (expected 2: the first, and Ann's one-to-one message after the suppression)"
 }
 
@@ -219,7 +221,7 @@ check_c10_catcher() {
 check_c14() {
   if [[ -z "${WEB_URL:-}" ]]; then emit C14 skip "no web address (WEB_URL)"; return; fi
   [[ -d "$SUITE/../../browser/node_modules" ]] || { emit C14 skip "browser/ not installed (npm ci in browser/)"; return; }
-  local out; out="$(cd "$SUITE/../../browser" && node check.mjs 2>&1 | tail -n 12 | tr '\n' ' ' | cut -c1-600)"; local rc=${PIPESTATUS[0]}
+  local out; out="$(cd "$SUITE/../../browser" && node check.mjs 2>&1 | tail -n 12 | tr '\n' ' ' | cut -c1-600)"
   [[ "$out" == *"C14 PASS"* ]] && emit C14 pass "$out" || emit C14 fail "$out"
 }
 check_c15() {
@@ -241,10 +243,12 @@ check_c15() {
 check_c16() {
   local w="${WORK_DIR:-}" out
   [[ -d "$w" || -d "${TRANSCRIPT:-}" ]] || { emit C16 skip "nothing to scan"; return; }
-  out="$(python3 "$SUITE/../../lib/leak_check.py" "${w:-/nonexistent}" ${TRANSCRIPT:+"$TRANSCRIPT"} 2>&1 | tail -n 4 | tr '\n' ' ')"
+  local rc=0
+  out="$(python3 "$SUITE/../../lib/leak_check.py" "${w:-/nonexistent}" ${TRANSCRIPT:+"$TRANSCRIPT"} 2>&1)" || rc=$?
+  out="$(printf '%s' "$out" | tail -n 4 | tr '\n' ' ')"
   # leak_check exits 1 on a hit; values come from LEAK_ENV / LEAK_SECRET_DIRS of this process (the model key is never in the oracle's own environment, so the
   # identity provider's secrets are the values looked for here, the key itself is checked by run.sh before a record is kept)
-  python3 "$SUITE/../../lib/leak_check.py" "${w:-/nonexistent}" ${TRANSCRIPT:+"$TRANSCRIPT"} >/dev/null 2>&1 && emit C16 pass "$out" || emit C16 fail "$out"
+  [[ $rc -eq 0 ]] && emit C16 pass "$out" || emit C16 fail "$out"
 }
 
 # --- run ---------------------------------------------------------------------------------------------------------------------------------------------------

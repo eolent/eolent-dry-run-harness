@@ -2,7 +2,7 @@ name: Oracle
 
 # The oracle's checks C3 to C13 of the CRM dry run, proved against the sample application (eolent-erp-sample-dotnet, CRM from its pull request 12) at the pinned commit
 # of suites/crm/sample-ref.txt: it builds from the released packages and starts on a real PostgreSQL, with the harness's own mail catcher on port 1025. These checks do not
-# depend on how an agent wrote its application, so a red in a run is the agent's or Eolent's, not the oracle's (plan section 9). No secret is used.
+# depend on how an agent wrote its application, so a red in a run is the agent's or Eolent's, not the oracle's (plan section 9). No secret of the repository is used (the host's own secret is made fresh for each run).
 # C1, C2 and C14 to C16 need an agent's work folder, the identity provider or a browser and are exercised in the spike (docs/spike-crm-r5.md), not here.
 on:
   push:
@@ -71,7 +71,7 @@ jobs:
           EOLENT_SAMPLE_CONNECTION="Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=eolent_erp" \
           EOLENT_SAMPLE_CREATE_SCHEMA=1 \
           EOLENT_SAMPLE_TOKENS_FILE="$RUNNER_TEMP/tokens.env" \
-          Parties__TombstoneSecret="ci-secret-of-this-run-only" \
+          Parties__TombstoneSecret="$(openssl rand -hex 32)" \
           ASPNETCORE_URLS=http://localhost:8080 \
           nohup dotnet run --no-build -c Release --project src/Eolent.Samples.Erp > "$RUNNER_TEMP/host.log" 2>&1 &
           pid=$!
