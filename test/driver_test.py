@@ -14,7 +14,7 @@ def run_with(script, goals, cap=30.0, step_timeout=60, total_timeout=600):
     a = Args()
     a.claude, a.plugin_dir, a.work, a.raw = os.path.join(HERE, "fake-claude.py"), d, d, os.path.join(d, "raw")
     a.model, a.cap_usd, a.step_timeout, a.total_timeout = "m", cap, step_timeout, total_timeout
-    a.sandbox_policy = a.oracle = a.catcher_log = None
+    a.sandbox_policy = a.oracle = None
     r = driver.Run(a, goals)
     r.go()
     return r
