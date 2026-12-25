@@ -138,9 +138,18 @@ def main():
     r = sub.add_parser("redact"); r.add_argument("files", nargs="+")
     a = ap.parse_args()
     if a.cmd == "redact":
-        for p in a.files:
-            s = open(p, encoding="utf-8").read()
-            open(p, "w", encoding="utf-8").write(redact(s))
+        for top in a.files:
+            paths = [top] if os.path.isfile(top) else [os.path.join(d, n) for d, _, ns in os.walk(top) for n in ns]
+            for p in paths:
+                if os.path.islink(p) or os.path.getsize(p) > 5_000_000:
+                    continue
+                try:
+                    s = open(p, encoding="utf-8").read()
+                except (UnicodeDecodeError, OSError):
+                    continue   # binary files are left as they are (the leak check still reads them)
+                r = redact(s)
+                if r != s:
+                    open(p, "w", encoding="utf-8").write(r)
         return 0
     return finish(a)
 

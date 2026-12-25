@@ -21,7 +21,7 @@ disallowed-tools list, and by the network guards, not by trust.
   cumulative over a continued session: A5's result events read 0.13, 0.26, 3.56, 4.22, 4.49, 5.32, 6.25 USD, and the old summary said 11.57 for step 6 alone.
   `test/driver_test.py` carries that real series.
 - 45 minutes per goal, 2 hours in all.
-- Stop: cap reached, time reached, two consecutive turns over 8 USD in which no oracle check moved, an isolation breach (below), a message found anywhere but the catcher (void).
+- Stop: cap reached, time reached, two consecutive turns over 8 USD in which no oracle check moved, an isolation breach (below). (A message that bypassed the catcher cannot be seen by the driver; the network policy prevents it, see Mail.)
 
 ## Isolation
 
@@ -35,7 +35,7 @@ makes the run void and stops it. (A5's session carried the developer's Google Dr
    25, 465 and 587. Before every run `lib/net-guard.sh selftest` proves it: a control connection to a loopback listener must work inside the guard, and a connection to each of ten
    public SMTP endpoints must fail; one success refuses the run. The self-test also tries each endpoint without the guard and says so, so that "blocked" and "offline" are not confused
    (`NET_GUARD_STRICT=1`, which `run.sh` sets, calls an all-unreachable result inconclusive). Docker containers are outside the policy (their processes live in the VM); the oracle's C15
-   checks the settings and the catcher log.
+   checks the application's settings. A message that reached a real host cannot be seen from here: the network policy is what prevents it, and the run is void if the settings or the policy are found wrong afterwards.
 3. The catcher (`catcher/server.mjs`) listens on a loopback port, accepts only `.test` recipients (550 for anything else), keeps each message as JSON and relays nothing.
 
 ## The developer's own identity provider

@@ -1,4 +1,4 @@
-import io, json, os, sys, tempfile, unittest, subprocess
+import getpass, io, json, os, sys, tempfile, unittest, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = os.path.join(HERE, "..", "lib")
 sys.path.insert(0, LIB)
@@ -41,6 +41,16 @@ class Redaction(unittest.TestCase):
         os.environ["LEAK_SECRET_DIRS"] = d
         harness._values = None
         self.assertNotIn(FAKE_PW, harness.redact("typed " + FAKE_PW))
+
+class RedactFolder(unittest.TestCase):
+    def test_a_folder_is_redacted_recursively_and_binaries_are_left(self):
+        import getpass
+        d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(d, "sub"))
+        open(os.path.join(d, "sub", "m.json"), "w").write("from /Users/%s/x" % getpass.getuser())
+        open(os.path.join(d, "b.bin"), "wb").write(b"\xff\xfe\x00")
+        subprocess.run([sys.executable, os.path.join(LIB, "harness.py"), "redact", d], check=True)
+        self.assertNotIn(getpass.getuser(), open(os.path.join(d, "sub", "m.json")).read())
 
 class Finish(unittest.TestCase):
     def test_finish_writes_a_redacted_transcript_and_the_last_cost(self):

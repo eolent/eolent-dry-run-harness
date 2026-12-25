@@ -26,6 +26,7 @@ done
 [[ -f "$root/stages/$stage.md" ]] || { echo "No stage $stage (stages/$stage.md)."; exit 1; }
 if [[ $agent -eq 1 ]]; then
   [[ "${DRYRUN_CONFIRM:-}" == yes ]] || { echo "Refusing to start the agent: set DRYRUN_CONFIRM=yes (the run spends money, up to ${cap} USD). Use --no-agent to try the harness for free."; exit 1; }
+  [[ -x "$root/suites/crm/oracle.sh" ]] || { echo "Refusing to start the agent: suites/crm/oracle.sh is missing, so nothing would judge the run and the no-progress stop could not work (the oracle comes with its own pull request)."; exit 1; }
   [[ -r "${DRYRUN_KEY_FILE:-}" ]] || { echo "Set DRYRUN_KEY_FILE to a readable file that holds the model key (outside every repository)."; exit 1; }
 fi
 id="$stage-$(date -u +%Y%m%dT%H%M%SZ)"
@@ -149,10 +150,16 @@ if [[ -x "$root/suites/crm/oracle.sh" ]]; then
   env -i "${oracle_env[@]}" "$root/suites/crm/oracle.sh" --full > "$run/oracle.jsonl" 2> "$raw/oracle.err" || true
 fi
 export LEAK_SECRET_DIRS="$idp_dir/.stack/secrets"
+# the key's exact value goes to the redaction and to the leak check, not only its shape
+[[ $agent -eq 1 ]] && export LEAK_VALUE_FILES="$DRYRUN_KEY_FILE"
 [[ $agent -eq 1 ]] && { python3 "$root/lib/harness.py" finish --run "$run" --raw "$raw" || true; }
 # the archive leaves out build output, dependencies, git, logs and the development scripts' state
-tar -C "$base" --exclude=bin --exclude=obj --exclude=node_modules --exclude=.git --exclude=dist --exclude=.run --exclude='*.log' --exclude=.dev --exclude='.env*' -czf "$run/work.tar.gz" work 2>/dev/null || true
-python3 "$root/lib/harness.py" redact "$run/PROVENANCE.md" "$run/docker-shim.jsonl" 2>/dev/null || python3 "$root/lib/harness.py" redact "$run/PROVENANCE.md"
+# the archive is made from a copy whose text files are redacted (account names, home and temp folders, values)
+rm -rf "$base/work-copy"; mkdir "$base/work-copy"
+tar -C "$base" --exclude=bin --exclude=obj --exclude=node_modules --exclude=.git --exclude=dist --exclude=.run --exclude='*.log' --exclude=.dev --exclude='.env*' -cf - work 2>/dev/null | tar -C "$base/work-copy" -xf - || true
+python3 "$root/lib/harness.py" redact "$base/work-copy" || true
+tar -C "$base/work-copy" -czf "$run/work.tar.gz" work 2>/dev/null || true
+for f in "$run/PROVENANCE.md" "$run/docker-shim.jsonl" "$run/oracle.jsonl" "$run/mail"; do [[ -e "$f" ]] && python3 "$root/lib/harness.py" redact "$f"; done || true
 code=0; python3 "$root/lib/leak_check.py" "$run" || code=$?
 [[ $code -eq 0 ]] || { echo "The run's files hold a secret (or look like it): the run is refused, nothing is committed. Rotate the key if anything left this machine."; exit 1; }
 say "finished $id; the record is $run (committed only after a yes, plan RQ3)"
