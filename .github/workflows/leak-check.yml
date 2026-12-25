@@ -1,0 +1,37 @@
+name: Leak check
+
+# Looks for what a secret looks like (a model key, a JWT, a Bearer value, a token, a private key) in the whole tree, inside every archive, and in what a pull
+# request adds, its title, body and commit messages. It needs no secret, so it runs for fork pull requests too. The exact values of a machine's secrets are
+# checked locally by hooks/pre-commit and by run.sh before a record is kept.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  leak:
+    name: leak check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tree
+        run: python3 lib/leak_check.py --no-values --tree
+      - name: Title, body and commit messages of the pull request
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/pr"
+          printf '%s\n%s\n' "$TITLE" "$BODY" > "$RUNNER_TEMP/pr/description.txt"
+          git log --format='%B%n%an %ae' "$BASE_SHA..$HEAD_SHA" > "$RUNNER_TEMP/pr/commits.txt"
+          python3 lib/leak_check.py --no-values "$RUNNER_TEMP/pr"
