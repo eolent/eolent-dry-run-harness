@@ -2,7 +2,8 @@
 # stdin of curl (-K -), never in an argument list or an output.
 
 emit() {  # emit CHECK STATUS DETAIL : one JSON line per check on the results channel. A check named in ORACLE_EXPECTED_FAIL is a known disagreement
-  # between the task and the product (docs/findings): it is reported with "expected":true, a failure of it does not fail the run, and a PASS of it does.
+  # between the task and the product: it is reported with "expected_to_fail":true, a failure of it does not fail the run, and a PASS of it does. No check is
+  # marked that way at present (C10 follows the PRD since 2026-12-25); the mechanism stays for the next disagreement.
   local exp=false; [[ ",${ORACLE_EXPECTED_FAIL:-}," == *",$1,"* ]] && exp=true
   jq -cn --arg c "$1" --arg s "$2" --arg d "${3:-}" --argjson e "$exp" '{check:$c,status:$s,detail:$d} + (if $e then {expected_to_fail:true} else {} end)' >&"$RESULTS_FD"
   if [[ "$exp" == true ]]; then

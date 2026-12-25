@@ -50,6 +50,8 @@ jobs:
       - name: Install hurl
         run: |
           curl -sSfLO https://github.com/Orange-OpenSource/hurl/releases/download/8.1.0/hurl_8.1.0_amd64.deb
+          # the digest GitHub shows for this release asset
+          echo "c56222c8923d3940533ac3d7085f66cb6fa6c05639f33aaeef8d857ab70622f9  hurl_8.1.0_amd64.deb" | sha256sum -c -
           sudo apt-get install -y ./hurl_8.1.0_amd64.deb >/dev/null
           hurl --version | head -n 1
       - name: Build the sample
