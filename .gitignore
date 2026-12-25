@@ -1,0 +1,11 @@
+# fetched inputs and tools of a run; raw (unredacted) transcripts never leave the machine, redacted ones are committed under runs/ only after David's yes
+.cache/
+raw/
+node_modules/
+__pycache__/
+*.pyc
+bin/
+obj/
+.env
+.env.*
+/work/
