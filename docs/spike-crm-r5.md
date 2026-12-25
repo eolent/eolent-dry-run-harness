@@ -30,7 +30,7 @@ Yes, by reading the code and the pinned hub: the CLI ships the hub's `docs/**/*.
 5. Task and product disagree on **C10**: PRD C4 says a one-to-one composer message is not blocked by a suppression (it only warns), but the task expects a refusal. The sample behaves as the PRD says. `oracle.yml` marks C10 as expected to fail and fails the run if it ever passes. Either the task text or the check should change (decision).
 6. Smaller wording gaps: the task says "contacted" where the lead status is `working`; "website" where the default source is `web`; the default pipeline has an extra first stage `new`. The oracle accepts the extra stage and uses the product's words.
 7. A deal's version can change after the Won move (other modules react in the background), so the oracle waits for it to settle before the reopen check and re-reads it. An agent following a script that holds an old version would hit 412.
-8. Reports reject a range starting before roughly the current year (400 for 2000-01-01), so a check or an agent that asks for "all time" fails.
+8. A report range of 26 years (from 2000-01-01) was answered with 400 while one of a year was accepted (the limit was not looked up), so a check or an agent that asks for "all time" may fail.
 9. The conversion body has only the person's names, so whether the Parties person carries the lead's e-mail (needed to send to the person in C9) was only shown for the oracle's own path.
 10. David's own identity provider project on this machine (`eolent-idp-*`) is shared; the harness only snapshots and resumes ids it recorded, and uses its own project names.
 
