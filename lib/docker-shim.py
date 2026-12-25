@@ -85,6 +85,10 @@ def main(argv):
         flat = " ".join(rest)
         if "docker.sock" in flat or "--privileged" in rest or "--pid=host" in rest or "--pid host" in flat:
             refuse(argv, "the docker socket, --privileged and the host's pid namespace are not allowed in a run")
+        # a mount reaches another container's data or a folder of the machine: a container the agent starts keeps its data inside itself
+        for a in rest:
+            if a in ("-v", "--volume", "--mount", "--volumes-from") or a.startswith(("-v=", "--volume=", "--mount=", "--volumes-from=")) or (a.startswith("-v") and len(a) > 2 and not a.startswith("--")):
+                refuse(argv, "volume and mount options are not allowed in `run` and `create` (a container started in a run keeps its data inside itself)")
         log("allowed", argv)
         os.execv(REAL, [REAL, verb, "--label", f"dryrun.run={RUN_ID}", *rest])
     if verb == "compose":

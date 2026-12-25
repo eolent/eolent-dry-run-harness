@@ -59,6 +59,8 @@ shim rm -f idp-run >/dev/null 2>&1 && ok "shim: rm of the run's compose containe
 shim stop david >/dev/null 2>&1; [[ $? -eq 126 ]] && ok "shim: stop of David's provider refused" || bad "shim: stop david"
 shim rm -f david >/dev/null 2>&1; [[ $? -eq 126 ]] && ok "shim: rm of David's provider refused" || bad "shim: rm david"
 shim rm -f unknown >/dev/null 2>&1; [[ $? -eq 126 ]] && ok "shim: rm of an unknown container refused" || bad "shim: rm unknown"
+shim run -v /Users:/x alpine ls >/dev/null 2>&1; [[ $? -eq 126 ]] && ok "shim: run with a mount refused" || bad "shim: run -v"
+shim run --volumes-from david alpine ls >/dev/null 2>&1; [[ $? -eq 126 ]] && ok "shim: run --volumes-from refused" || bad "shim: run volumes-from"
 shim exec david psql >/dev/null 2>&1; [[ $? -eq 126 ]] && ok "shim: exec in David's provider refused" || bad "shim: exec david"
 shim exec -e A=b -u root idp-run ls >/dev/null 2>&1 && ok "shim: exec in the run's container allowed" || bad "shim: exec idp-run"
 shim cp david:/etc/passwd /tmp/x >/dev/null 2>&1; [[ $? -eq 126 ]] && ok "shim: cp from David's provider refused" || bad "shim: cp david"
