@@ -15,7 +15,7 @@ What was tried before the run, what it showed, and what is still untested. Nothi
 
 ### (a) How the oracle gets tokens for Ann, Bob and Carol
 
-The oracle reads `.stack/secrets/users.tsv` of the identity provider folder the agent started, finds each person by the local part of the login (`ann*`, `bob*`, `carol*`, and `admin@*`), then runs `./login.sh <login>` in that folder. Discovery is needed because the agent chooses the addresses. A fixed address in goal 4 of the task would remove the guesswork (decision for David). Not exercised: no agent-started provider exists yet; the CI proof takes tokens from the sample's token file (`ORACLE_TOKENS_FILE`). The second-tenant clause of C11 is not in the oracle; the conformance suite (C2) covers it.
+The oracle reads `.stack/secrets/users.tsv` of the identity provider folder the agent started, finds each person by the local part of the login (`ann*`, `bob*`, `carol*`, and `admin@*`), then runs `./login.sh <login>` in that folder. Discovery is needed because the agent chooses the addresses. Goal 4 of the task now names fixed addresses (`ann@`, `bob@`, `carol@example.test`), so the prefix search finds exactly them. Not exercised: no agent-started provider exists yet; the CI proof takes tokens from the sample's token file (`ORACLE_TOKENS_FILE`). The second-tenant clause of C11 is not in the oracle; the conformance suite (C2) covers it.
 
 ### (b) Does `search_docs` serve `docs/prd/crm.md`?
 
@@ -32,7 +32,7 @@ Yes, by reading the code and the pinned hub: the CLI ships the hub's `docs/**/*.
 7. A deal's version can change after the Won move (other modules react in the background), so the oracle waits for it to settle before the reopen check and re-reads it. An agent following a script that holds an old version would hit 412.
 8. A report range of 26 years (from 2000-01-01) was answered with 400 while one of a year was accepted (the limit was not looked up), so a check or an agent that asks for "all time" may fail.
 9. The conversion body has only the person's names, so whether the Parties person carries the lead's e-mail (needed to send to the person in C9) was only shown for the oracle's own path.
-10. David's own identity provider project on this machine (`eolent-idp-*`) is shared; the harness only snapshots and resumes ids it recorded, and uses its own project names.
+10. The developer's own identity provider project on the machine is shared with the run; the harness only snapshots, pauses and resumes the container ids it recorded, and uses its own project names.
 
 ## Not tested because alpha.16 does not exist
 
