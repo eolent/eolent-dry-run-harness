@@ -3,7 +3,7 @@
 turn continues it (claude -c) in the same folder. It gives the goals of a stage file one per prompt and enforces the budget and the stop rule.
 
   driver.py --claude PATH --plugin-dir DIR --work DIR --raw DIR --goals stages/<stage>.md [--model M] [--cap-usd 30]
-            [--step-timeout 2700] [--total-timeout 7200] [--sandbox-policy FILE] [--oracle CMD] [--catcher-log FILE]
+            [--step-timeout 2700] [--total-timeout 7200] [--sandbox-policy FILE] [--oracle CMD]
 
 What it enforces (docs/run-rules.md has the reasoning):
   cost       the cost of a run is the LAST total_cost_usd the session reported (it is cumulative over a continued session). The earlier drivers
@@ -259,7 +259,7 @@ def main(argv=None):
     ap.add_argument("--raw", required=True); ap.add_argument("--goals", required=True)
     ap.add_argument("--model", default="claude-sonnet-5-5"); ap.add_argument("--cap-usd", type=float, default=30.0)
     ap.add_argument("--step-timeout", type=int, default=45 * 60); ap.add_argument("--total-timeout", type=int, default=2 * 3600)
-    ap.add_argument("--sandbox-policy", default=None); ap.add_argument("--oracle", default=None); ap.add_argument("--catcher-log", default=None)
+    ap.add_argument("--sandbox-policy", default=None); ap.add_argument("--oracle", default=None)
     ap.add_argument("--var", action="append", default=[], help="NAME=value for a {{NAME}} placeholder of the goals")
     a = ap.parse_args(argv)
     variables = dict(v.split("=", 1) for v in a.var)

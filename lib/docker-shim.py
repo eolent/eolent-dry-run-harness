@@ -104,6 +104,37 @@ def main(argv):
                 refuse(argv, f"`{verb}` of the container '{t}', which this run did not start")
         log("allowed", argv)
         os.execv(REAL, [REAL, *argv])
+    # verbs that read or change a container by name: the first word that is not an option or an option's value must be one of the run's
+    if verb in ("exec", "attach", "commit", "diff", "export", "logs", "top", "port", "stats", "inspect", "cp", "rmi"):
+        if verb == "rmi":
+            refuse(argv, "images are not removed in a run")
+        if verb in ("cp",):
+            names = [a.split(":", 1)[0] for a in rest if not a.startswith("-") and ":" in a and not a.startswith(("/", ".", "~"))]
+            if not names:
+                log("allowed", argv); os.execv(REAL, [REAL, *argv])
+        else:
+            names, skip = [], False
+            for a in rest:
+                if skip:
+                    skip = False
+                elif a in ("-e", "--env", "-u", "--user", "-w", "--workdir", "--env-file", "--detach-keys", "-n", "--tail", "--since", "--until", "-a", "--author", "-m", "--message", "-c", "--change", "-o", "--output", "--format", "-f", "--filter"):
+                    skip = True
+                elif not a.startswith("-"):
+                    names.append(a)
+                    break
+        if verb == "inspect" and not names:
+            log("allowed", argv); os.execv(REAL, [REAL, *argv])
+        for t in names:
+            if not ours(labels_of("container", t)):
+                refuse(argv, f"`{verb}` of the container '{t}', which this run did not start")
+        log("allowed", argv)
+        os.execv(REAL, [REAL, *argv])
+    if verb == "network" and rest[:1] in (["connect"], ["disconnect"]):
+        for t in positional(rest[1:]):
+            if not (ours(labels_of("network", t)) or ours(labels_of("container", t))):
+                refuse(argv, f"`network {rest[0]}` of '{t}', which this run did not create")
+        log("allowed", argv)
+        os.execv(REAL, [REAL, *argv])
     if verb in ("container", "volume", "network") and rest and rest[0] in ("rm", "remove", "stop", "kill", "restart", "start", "pause", "unpause"):
         kind = verb
         for t in positional(rest[1:]):
