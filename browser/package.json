@@ -1,0 +1,8 @@
+{
+  "name": "dry-run-harness-browser",
+  "private": true,
+  "type": "module",
+  "description": "C14 of the CRM oracle: a headless browser opens the application's screens. Lives in the harness, never in the agent's project.",
+  "scripts": { "check": "node check.mjs", "test": "node --test fixture.test.mjs" },
+  "dependencies": { "playwright": "1.49.1" }
+}

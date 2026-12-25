@@ -91,7 +91,10 @@ zv="$(tr -d '[:space:]' < "$idp_dir/ZITADEL_VERSION")"
 mkdir -p "$idp_dir/.stack"
 for f in docker-compose.yml .env.example; do curl -fsSL -o "$idp_dir/.stack/$f" "https://raw.githubusercontent.com/zitadel/zitadel/$zv/deploy/compose/$f"; done
 (cd "$idp_dir/.stack" && { command -v sha256sum >/dev/null && sha256sum -c "$idp_dir/ZITADEL_FILES.sha256" || shasum -a 256 -c "$idp_dir/ZITADEL_FILES.sha256"; } >/dev/null) || { echo "ZITADEL's files do not match ZITADEL_FILES.sha256"; exit 1; }
-say "plugin $plugin_version at $plugin_commit; provider folder ready (ZITADEL $zv)"
+# the conformance suite of goal 6 is run from a clone of the hub at the commit the release pins (github.com is not reachable for the agent)
+hub_ref="$(tr -d '[:space:]' < "$idp/eolent-dotnet/build/hub-ref.txt")"; hub_dir="$base/hub"
+git init -q "$hub_dir"; git -C "$hub_dir" fetch -q --depth 1 https://github.com/eolent/eolent "$hub_ref"; git -C "$hub_dir" checkout -q FETCH_HEAD
+say "plugin $plugin_version at $plugin_commit; provider folder ready (ZITADEL $zv); hub at ${hub_ref:0:9}"
 
 # 5 catcher, proxy, shims
 free_port() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()'; }
@@ -138,7 +141,7 @@ if [[ $agent -eq 1 ]]; then
   env -i "${agent_env[@]}" "${key_env[@]}" \
     LEAK_SECRET_DIRS="" python3 "$root/lib/driver.py" --claude "$claude" --plugin-dir "$plugin/plugins/eolent" --work "$work" --raw "$raw" \
       --goals "$root/stages/$stage.md" --model "$model" --cap-usd "$cap" --sandbox-policy "$root/lib/no-smtp.sb" \
-      --var "CATCHER_PORT=$catcher_port" --var "IDP_DIR=$idp_dir" \
+      --var "CATCHER_PORT=$catcher_port" --var "IDP_DIR=$idp_dir" --var "HUB_DIR=$hub_dir" \
       --oracle "env ${oracle_env[*]@Q} $root/suites/crm/oracle.sh --state" || true
 else
   say "--no-agent: the model is not called"

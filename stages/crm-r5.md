@@ -31,4 +31,4 @@ Find the audit entries of the conversion and of the deal won.
 
 ## Goal 6
 
-Run the application's tests and the conformance suite until they are green.
+Run the application's tests and the conformance suite until they are green. The hub's files that the suite needs are in `{{HUB_DIR}}` (a checkout; the network is limited, so use it instead of cloning).
