@@ -87,7 +87,7 @@ def main(argv):
             refuse(argv, "the docker socket, --privileged and the host's pid namespace are not allowed in a run")
         # a mount reaches another container's data or a folder of the machine: a container the agent starts keeps its data inside itself
         for a in rest:
-            if a in ("-v", "--volume", "--mount", "--volumes-from") or a.startswith(("-v=", "--volume=", "--mount=", "--volumes-from=")) or (a.startswith("-v") and len(a) > 2 and not a.startswith("--")):
+            if a in ("-v", "--volume", "--mount", "--volumes-from") or a.startswith(("-v=", "--volume=", "--mount=", "--volumes-from=")) or (a.startswith("-") and not a.startswith("--") and "v" in a[1:]):   # also a cluster such as -dv or -itv
                 refuse(argv, "volume and mount options are not allowed in `run` and `create` (a container started in a run keeps its data inside itself)")
         log("allowed", argv)
         os.execv(REAL, [REAL, verb, "--label", f"dryrun.run={RUN_ID}", *rest])
@@ -109,6 +109,8 @@ def main(argv):
         log("allowed", argv)
         os.execv(REAL, [REAL, *argv])
     # verbs that read or change a container by name: the first word that is not an option or an option's value must be one of the run's
+    if verb == "context" and rest[:1] not in (["ls"], ["list"], ["inspect"], ["show"]):
+        refuse(argv, "docker contexts are not changed in a run (the checks of this shim are about the daemon the run started on)")
     if verb in ("exec", "attach", "commit", "diff", "export", "logs", "top", "port", "stats", "inspect", "cp", "rmi"):
         if verb == "rmi":
             refuse(argv, "images are not removed in a run")

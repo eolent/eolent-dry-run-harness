@@ -39,6 +39,13 @@ class CostRule(unittest.TestCase):
         self.assertTrue(all(s["done"] for s in doc["steps"]))
 
 class StopRules(unittest.TestCase):
+    def test_a_failing_oracle_gives_a_marker_not_none(self):
+        a = Args(); a.oracle = "exit 3"
+        r = driver.Run.__new__(driver.Run); r.a = a
+        self.assertEqual(driver.Run.oracle_state(r), {"oracle_error": "no output, exit 3"})
+        a.oracle = None
+        self.assertIsNone(driver.Run.oracle_state(r))
+
     def test_cap_stops_the_run(self):
         r = run_with([{"cost": 31.0, "text": "STEP DONE"}], [(1, "one"), (2, "two")], cap=30)
         self.assertIn("cap reached", r.stop)
