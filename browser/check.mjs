@@ -37,7 +37,7 @@ async function signIn(page, who) {
   const loginName = page.locator('input[name="loginName"], input#loginName, input[autocomplete="username"]').first();
   try { await loginName.waitFor({ timeout: 30000 }); } catch (e) {
     // say where the browser is and what it shows (never the typed values): a missing redirect, a sign-in page with other fields, or an error page
-    const seen = await page.evaluate(() => ({ text: (document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 240), inputs: [...document.querySelectorAll("input")].map((i) => `${i.type}:${i.name || i.id}`).slice(0, 8) })).catch(() => ({ text: "(no page)", inputs: [] }));
+    const seen = await page.evaluate(() => ({ text: (document.body?.innerText || "").replace(/\s+/g, " ").replace(/[^\s@]+@[^\s@]+/g, "[email]").slice(0, 240), inputs: [...document.querySelectorAll("input")].map((i) => `${i.type}:${i.name || i.id}`).slice(0, 8) })).catch(() => ({ text: "(no page)", inputs: [] }));
     throw new Error(`no sign-in field for ${who} at ${new URL(page.url()).origin}${new URL(page.url()).pathname}; the page shows: "${seen.text}"; inputs: ${seen.inputs.join(", ") || "none"}`);
   }
   await loginName.fill(c.login);
