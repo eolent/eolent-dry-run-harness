@@ -27,6 +27,7 @@ done
 if [[ $agent -eq 1 ]]; then
   [[ "${DRYRUN_CONFIRM:-}" == yes ]] || { echo "Refusing to start the agent: set DRYRUN_CONFIRM=yes (the run spends money, up to ${cap} USD). Use --no-agent to try the harness for free."; exit 1; }
   [[ -x "$root/suites/crm/oracle.sh" ]] || { echo "Refusing to start the agent: suites/crm/oracle.sh is missing, so nothing would judge the run and the no-progress stop could not work (the oracle comes with its own pull request)."; exit 1; }
+  [[ "${DRYRUN_AUTH:-apikey}" == apikey || "${DRYRUN_AUTH:-}" == subscription ]] || { echo "DRYRUN_AUTH must be apikey or subscription, not '${DRYRUN_AUTH}': the billing path is always an explicit choice."; exit 2; }
   [[ -r "${DRYRUN_KEY_FILE:-}" ]] || { echo "Set DRYRUN_KEY_FILE to a readable file that holds the model key (outside every repository)."; exit 1; }
 fi
 id="$stage-$(date -u +%Y%m%dT%H%M%SZ)"
@@ -140,11 +141,11 @@ if [[ $agent -eq 1 ]]; then
   say "starting the agent (cap $cap USD)"
   # DRYRUN_AUTH=subscription: the file holds a token from `claude setup-token` and the run counts against that subscription's usage
   # (the cap is still enforced by the driver from total_cost_usd; the subscription's own limits apply on top). Default: an API key.
-  if [[ "${DRYRUN_AUTH:-apikey}" == subscription ]]; then
-    key_env=(CLAUDE_CODE_OAUTH_TOKEN="$(tr -d '[:space:]' < "$DRYRUN_KEY_FILE")")
-  else
-    key_env=(ANTHROPIC_API_KEY="$(tr -d '[:space:]' < "$DRYRUN_KEY_FILE")")
-  fi
+  case "${DRYRUN_AUTH:-apikey}" in
+    subscription) key_env=(CLAUDE_CODE_OAUTH_TOKEN="$(tr -d '[:space:]' < "$DRYRUN_KEY_FILE")") ;;
+    apikey) key_env=(ANTHROPIC_API_KEY="$(tr -d '[:space:]' < "$DRYRUN_KEY_FILE")") ;;
+    *) echo "DRYRUN_AUTH must be apikey or subscription"; exit 2 ;;
+  esac
   env -i "${agent_env[@]}" "${key_env[@]}" \
     LEAK_SECRET_DIRS="" python3 "$root/lib/driver.py" --claude "$claude" --plugin-dir "$plugin/plugins/eolent" --work "$work" --raw "$raw" \
       --goals "$root/stages/$stage.md" --model "$model" --cap-usd "$cap" --sandbox-policy "$root/lib/no-smtp.sb" \
