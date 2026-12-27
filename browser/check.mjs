@@ -33,6 +33,9 @@ async function signIn(page, who) {
   const c = credentials(who);
   if (!c) { note(`no login for ${who} in the identity provider's users.tsv`); return; }
   await page.goto(web);
+  // the kit's shell shows its own "Sign in" page first (a button), the identity provider's page follows the click; an application that redirects at once has no such button
+  const start = page.getByRole("button", { name: /^\s*sign in\b|^\s*log in\b|přihlásit/i }).first();
+  if (await start.waitFor({ state: "visible", timeout: 8000 }).then(() => true, () => false)) await start.click();
   // the web application redirects to the identity provider's sign-in page: login name, then password (ZITADEL's login), then back to the application
   const loginName = page.locator('input[name="loginName"], input#loginName, input[autocomplete="username"]').first();
   try { await loginName.waitFor({ timeout: 30000 }); } catch (e) {
