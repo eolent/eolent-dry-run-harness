@@ -61,12 +61,13 @@ async function signIn(page, who) {
 // A full page load can drop the application's in-memory session: if the application shows its own Sign in button again, click it (the identity provider's session cookie answers without a form).
 async function open(page, url) {
   await page.goto(url);
+  await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});   // the shell renders after the load event; no fixed wait
   const again = page.getByRole("button", { name: /^\s*sign in\b|^\s*log in\b|přihlásit/i }).first();
-  if (await again.waitFor({ state: "visible", timeout: 4000 }).then(() => true, () => false)) {
-    await again.click();
-    await page.waitForURL((u) => u.href.startsWith(web), { timeout: 30000 }).catch(() => {});
-    await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
-  }
+  if (!(await again.isVisible().catch(() => false))) return;
+  await again.click();
+  const back = await page.waitForURL((u) => u.href.startsWith(web), { timeout: 30000 }).then(() => true, () => false);
+  if (!back) note(`${new URL(url).pathname}: the session was not restored after the page load (at ${new URL(page.url()).pathname})`);
+  await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
 }
 
 async function newSession(browser, who) {
@@ -108,7 +109,7 @@ async function launch() {
 const browser = await launch();
 try {
   const ann = await newSession(browser, "ann");
-  for (const p of PAGES) {
+  for (const p of PAGES.filter((x) => x.route !== "/reports")) {   // the reports are the manager's (task: "Bob gets both reports"): they are checked as Bob below
     await open(ann.page, web + p.route);
     if (!(await heading(ann.page, p.heading))) {
       const seen = await ann.page.evaluate(() => ({ h: [...document.querySelectorAll("h1,h2,h3,[role=heading]")].map((x) => x.textContent.trim()).filter(Boolean).slice(0, 4), t: (document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 120) })).catch(() => ({ h: [], t: "" }));
@@ -143,11 +144,22 @@ try {
     }
     if (!(await ann.page.getByText(/e-?mail/i).first().isVisible().catch(() => false))) note("deal page: no e-mail on the timeline");
   }
-  // the reports page shows figures
-  await open(ann.page, web + "/reports");
-  if (!/\d/.test(await ann.page.locator("main, body").first().innerText())) note("/reports: shows no figures");
   if (ann.errors.length) note(`console errors as Ann: ${ann.errors.slice(0, 2).join(" | ")}`);
   await ann.context.close();
+
+  // the manager's reports page: its heading and figures
+  const bob = await newSession(browser, "bob");
+  const reports = PAGES.find((x) => x.route === "/reports");
+  if (reports) {
+    await open(bob.page, web + reports.route);
+    if (!(await heading(bob.page, reports.heading))) {
+      const seen = await bob.page.evaluate(() => ({ h: [...document.querySelectorAll("h1,h2,h3,[role=heading]")].map((x) => x.textContent.trim()).filter(Boolean).slice(0, 4), t: (document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 120) })).catch(() => ({ h: [], t: "" }));
+      note(`/reports as Bob: no heading "${reports.heading}" (at ${new URL(bob.page.url()).pathname}; headings: ${seen.h.join(" | ") || "none"}; text: "${seen.t.replace(/[^\s@]+@[^\s@]+/g, "[email]")}")`);
+    }
+    if (!/\d/.test(await bob.page.locator("main, body").first().innerText())) note("/reports as Bob: shows no figures");
+  }
+  if (bob.errors.length) note(`console errors as Bob: ${bob.errors.slice(0, 2).join(" | ")}`);
+  await bob.context.close();
 
   // Carol reads and cannot create
   const carol = await newSession(browser, "carol");
