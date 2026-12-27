@@ -49,6 +49,10 @@ if [[ "$1" == container && "$2" == inspect ]]; then
   esac
   exit 0
 fi
+if [[ "$1" == volume && "$2" == inspect ]]; then
+  case "${@: -1}" in *_bindvol) echo "local 3";; *) echo "local 0";; esac
+  exit 0
+fi
 echo "REAL $*"
 F
 chmod +x "$fake/docker"
@@ -80,6 +84,7 @@ shim run --rm -v dryrun-r1-idp_zitadel-bootstrap:/b:ro alpine cat /b/x >/dev/nul
 for spec in dryrun-r1-idp_zitadel-bootstrap:/b dryrun-r1-idp_x:/b:rw eolent-idp-3981b072_x:/b:ro /Users/x:/b:ro ./x:/b:ro dryrun-r1-idp_x:/b:ro:z; do
   shim run -v "$spec" alpine >/dev/null 2>&1; [[ $? -eq 126 ]] && ok "shim: mount refused ($spec)" || bad "shim: mount $spec"
 done
+shim run -v dryrun-r1-idp_bindvol:/b:ro alpine >/dev/null 2>&1; [[ $? -eq 126 ]] && ok "shim: a volume with driver options (a possible bind) refused" || bad "shim: bind volume"
 shim run -itv dryrun-r1-idp_x:/b:ro alpine >/dev/null 2>&1; [[ $? -eq 126 ]] && ok "shim: -itv cluster refused" || bad "shim: cluster"
 shim run -v /var/run/docker.sock:/s alpine >/dev/null 2>&1; [[ $? -eq 126 ]] && ok "shim: docker socket mount refused" || bad "shim: socket"
 out="$(shim run alpine true 2>&1)"; [[ "$out" == *"--label dryrun.run=r1"* ]] && ok "shim: run is labelled for the run" || bad "shim: run label ($out)"
