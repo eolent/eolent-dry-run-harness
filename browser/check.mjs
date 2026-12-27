@@ -33,6 +33,15 @@ async function signIn(page, who) {
   const c = credentials(who);
   if (!c) { note(`no login for ${who} in the identity provider's users.tsv`); return; }
   await page.goto(web);
+  // the kit's shell shows its own "Sign in" page first (a button), the identity provider's page follows the click; an application that redirects at once has no such button
+  const start = page.getByRole("button", { name: /^\s*sign in\b|^\s*log in\b|přihlásit/i }).first();
+  const field = page.locator('input[name="loginName"], input#loginName, input[autocomplete="username"]').first();
+  // whichever shows first: the application's button (click it) or the identity provider's field (an application that redirects at once pays no wait)
+  const first = await Promise.race([
+    start.waitFor({ state: "visible", timeout: 15000 }).then(() => "button", () => "none"),
+    field.waitFor({ state: "visible", timeout: 15000 }).then(() => "field", () => "none"),
+  ]);
+  if (first === "button") await start.click();
   // the web application redirects to the identity provider's sign-in page: login name, then password (ZITADEL's login), then back to the application
   const loginName = page.locator('input[name="loginName"], input#loginName, input[autocomplete="username"]').first();
   try { await loginName.waitFor({ timeout: 30000 }); } catch (e) {
@@ -90,7 +99,10 @@ try {
   const ann = await newSession(browser, "ann");
   for (const p of PAGES) {
     await ann.page.goto(web + p.route);
-    if (!(await heading(ann.page, p.heading))) note(`${p.route}: no heading "${p.heading}"`);
+    if (!(await heading(ann.page, p.heading))) {
+      const seen = await ann.page.evaluate(() => ({ h: [...document.querySelectorAll("h1,h2,h3,[role=heading]")].map((x) => x.textContent.trim()).filter(Boolean).slice(0, 4), t: (document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 120) })).catch(() => ({ h: [], t: "" }));
+      note(`${p.route}: no heading "${p.heading}" (at ${new URL(ann.page.url()).pathname}; headings: ${seen.h.join(" | ") || "none"}; text: "${seen.t.replace(/[^\s@]+@[^\s@]+/g, "[email]")}")`);
+    }
   }
   // Dana's lead, converted: the list's default view leaves converted leads out, so the status filter is used when there is one
   const name = process.env.C14_LEAD_NAME;
