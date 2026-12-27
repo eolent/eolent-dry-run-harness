@@ -76,6 +76,11 @@ COMPOSE_PROJECT_NAME=eolent-idp-3981b072 shim compose down -v >/dev/null 2>&1; [
 COMPOSE_PROJECT_NAME= shim compose down >/dev/null 2>&1; [[ $? -eq 126 ]] && ok "shim: compose down without a project refused" || bad "shim: compose down none"
 COMPOSE_PROJECT_NAME=dryrun-r1-idp shim compose down -v >/dev/null 2>&1 && ok "shim: compose down -v of the run's own project allowed" || bad "shim: compose down own"
 shim compose -p eolent-idp-3981b072 down >/dev/null 2>&1; [[ $? -eq 126 ]] && ok "shim: compose -p David's project refused" || bad "shim: compose -p david"
+shim run --rm -v dryrun-r1-idp_zitadel-bootstrap:/b:ro alpine cat /b/x >/dev/null 2>&1; [[ $? -ne 126 ]] && ok "shim: read-only mount of the run's own project volume allowed" || bad "shim: own ro volume"
+for spec in dryrun-r1-idp_zitadel-bootstrap:/b dryrun-r1-idp_x:/b:rw eolent-idp-3981b072_x:/b:ro /Users/x:/b:ro ./x:/b:ro dryrun-r1-idp_x:/b:ro:z; do
+  shim run -v "$spec" alpine >/dev/null 2>&1; [[ $? -eq 126 ]] && ok "shim: mount refused ($spec)" || bad "shim: mount $spec"
+done
+shim run -itv dryrun-r1-idp_x:/b:ro alpine >/dev/null 2>&1; [[ $? -eq 126 ]] && ok "shim: -itv cluster refused" || bad "shim: cluster"
 shim run -v /var/run/docker.sock:/s alpine >/dev/null 2>&1; [[ $? -eq 126 ]] && ok "shim: docker socket mount refused" || bad "shim: socket"
 out="$(shim run alpine true 2>&1)"; [[ "$out" == *"--label dryrun.run=r1"* ]] && ok "shim: run is labelled for the run" || bad "shim: run label ($out)"
 

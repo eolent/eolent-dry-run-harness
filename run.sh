@@ -33,7 +33,8 @@ fi
 id="$stage-$(date -u +%Y%m%dT%H%M%SZ)"
 short="$(printf '%s' "$id" | openssl dgst -sha256 -r | cut -c1-6)"
 project="dryrun-$short-idp"
-base="${DRYRUN_WORK_BASE:-${TMPDIR:-/tmp}}/dryrun-$id"
+tmp_root="${DRYRUN_WORK_BASE:-${TMPDIR:-/tmp}}"; tmp_root="${tmp_root%/}"   # no trailing slash: a // in HOME makes NuGet's signature check fail ("File does not exist")
+base="$tmp_root/dryrun-$id"
 work="$base/work"; idp="$base/idp"; bin="$base/bin"; fakehome="$base/home"; plugin="$base/plugin"
 run="$root/runs/$id"; raw="$root/raw/$id"; guard="$base/guard"
 mkdir -p "$work" "$bin" "$fakehome" "$run" "$raw" "$guard" "$run/mail"

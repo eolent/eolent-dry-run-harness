@@ -42,6 +42,16 @@ def real(*args):
 def project_allowed(p):
     return bool(p) and any(p == a or p.startswith(a) for a in ALLOWED)
 
+def own_volume_readonly(spec):
+    """`name:/path:ro` where name is a named volume (never a path) of an allowed compose project (`<project>_<volume>`)."""
+    parts = spec.split(":")
+    if len(parts) != 3 or parts[2] != "ro" or not parts[1].startswith("/"):
+        return False
+    name = parts[0]
+    if not name or name[0] in "/.~" or "/" in name or "_" not in name:
+        return False
+    return project_allowed(name.split("_", 1)[0])
+
 def labels_of(kind, ident):
     r = real(kind, "inspect", "--format", "{{json .Config.Labels}}" if kind == "container" else "{{json .Labels}}", ident)
     try:
@@ -85,10 +95,23 @@ def main(argv):
         flat = " ".join(rest)
         if "docker.sock" in flat or "--privileged" in rest or "--pid=host" in rest or "--pid host" in flat:
             refuse(argv, "the docker socket, --privileged and the host's pid namespace are not allowed in a run")
-        # a mount reaches another container's data or a folder of the machine: a container the agent starts keeps its data inside itself
-        for a in rest:
-            if a in ("-v", "--volume", "--mount", "--volumes-from") or a.startswith(("-v=", "--volume=", "--mount=", "--volumes-from=")) or (a.startswith("-") and not a.startswith("--") and "v" in a[1:]):   # also a cluster such as -dv or -itv
+        # a mount reaches another container's data or a folder of the machine: a container the agent starts keeps its data inside itself.
+        # The one exception: a named volume of an allowed compose project, read-only (the reference identity provider's bootstrap reads its own admin token that way).
+        i = 0
+        while i < len(rest):
+            a = rest[i]
+            spec = None
+            if a in ("-v", "--volume") and i + 1 < len(rest):
+                spec, i = rest[i + 1], i + 1
+            elif a.startswith(("-v=", "--volume=")):
+                spec = a.split("=", 1)[1]
+            elif a in ("--mount", "--volumes-from") or a.startswith(("-v", "--mount=", "--volumes-from=")) or (a.startswith("-") and not a.startswith("--") and "v" in a[1:]):   # also a cluster such as -dv or -itv
                 refuse(argv, "volume and mount options are not allowed in `run` and `create` (a container started in a run keeps its data inside itself)")
+            elif a in ("--volume", "-v"):
+                refuse(argv, "a volume option without its value")
+            if spec is not None and not own_volume_readonly(spec):
+                refuse(argv, "volume and mount options are not allowed in `run` and `create`, except a named volume of the run's own compose project mounted read-only (`name:/path:ro`)")
+            i += 1
         log("allowed", argv)
         os.execv(REAL, [REAL, verb, "--label", f"dryrun.run={RUN_ID}", *rest])
     if verb == "compose":
