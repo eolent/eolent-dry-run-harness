@@ -83,7 +83,11 @@ def look_path(path, needles, shapes):
     if os.path.isdir(path):
         for d, dirs, files in os.walk(path):
             dirs[:] = [x for x in dirs if x != ".git"]
+            in_build = any(x in ("obj", "bin") for x in os.path.relpath(d, path).split(os.sep))
             for f in files:
+                # compiled output of the application is not a place a person puts a secret (a .pdb holds names like "...Bearer..." that the Bearer shape matches)
+                if in_build and f.endswith((".pdb", ".dll", ".exe", ".so", ".dylib", ".nupkg", ".a", ".o")):
+                    continue
                 look_path(os.path.join(d, f), needles, shapes)
         return
     if not os.path.isfile(path):
