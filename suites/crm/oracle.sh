@@ -99,8 +99,8 @@ for f in sorted(glob.glob(sys.argv[1] + "/turn*.jsonl")):
             if not re.search(r"(?i)node\s+--test|--test-concurrency|conf", run) or re.search(r"^\s*(echo|printf|cat)\b", run): continue
             body = c.get("content")
             text = body if isinstance(body, str) else " ".join(x.get("text", "") for x in body if isinstance(x, dict)) if isinstance(body, list) else ""
-            for m in re.finditer(r"ℹ pass (\d+)\s+ℹ fail (\d+)\s+ℹ cancelled (\d+)", text):
-                last = tuple(int(x) for x in m.groups())
+            for m in re.finditer(r"ℹ pass (\d+)\s+ℹ fail (\d+)(?:\s+ℹ cancelled (\d+))?", text):
+                last = tuple(int(x or 0) for x in m.groups())
 if last is None: print("not found in the transcript")
 elif last[0] >= 40 and last[1] == 0 and last[2] == 0: print(f"the last conformance run in the transcript: {last[0]} passed, 0 failed, 0 cancelled")
 else: print(f"the last conformance run in the transcript is not green or too small: pass {last[0]}, fail {last[1]}, cancelled {last[2]}")
