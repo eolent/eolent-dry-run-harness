@@ -70,7 +70,7 @@ async function heading(page, text) {
 // The browser of this Playwright version, else any Chromium of the machine's Playwright cache (a developer machine often holds another version), else the failure of the first try.
 async function launch() {
   try { return await chromium.launch(); } catch (first) {
-    const cache = path.join(process.env.HOME || "", "Library/Caches/ms-playwright");
+    const cache = process.env.PLAYWRIGHT_BROWSERS_PATH || path.join(process.env.HOME || "", process.platform === "darwin" ? "Library/Caches/ms-playwright" : ".cache/ms-playwright");
     const dirs = fs.existsSync(cache) ? fs.readdirSync(cache).filter((d) => /^chromium-\d+$/.test(d)).sort().reverse() : [];
     for (const d of dirs) {
       for (const rel of ["chrome-mac/Chromium.app/Contents/MacOS/Chromium", "chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium", "chrome-linux/chrome"]) {

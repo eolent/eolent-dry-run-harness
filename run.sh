@@ -124,7 +124,9 @@ agent_env=(
 )
 [[ -n "$docker_host" ]] && agent_env+=(DOCKER_HOST="$docker_host")
 # the oracle's environment: where things are, never a secret
-oracle_env=("${agent_env[@]}" IDP_DIR="$idp_dir" WORK_DIR="$work" CATCHER_API="http://127.0.0.1:$catcher_api" CATCHER_PORT="$catcher_port" RUN_DIR="$run")
+# the oracle's browser lives in the developer's Playwright cache, not in the run's private home
+case "$(uname -s)" in Darwin) pw_default="$HOME/Library/Caches/ms-playwright";; *) pw_default="$HOME/.cache/ms-playwright";; esac
+oracle_env=("${agent_env[@]}" PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$pw_default}" IDP_DIR="$idp_dir" WORK_DIR="$work" CATCHER_API="http://127.0.0.1:$catcher_api" CATCHER_PORT="$catcher_port" RUN_DIR="$run")
 {
   echo "# Provenance of run $id"; echo
   echo "- Stage: $stage; started $(date -u +%Y-%m-%dT%H:%M:%SZ)"
