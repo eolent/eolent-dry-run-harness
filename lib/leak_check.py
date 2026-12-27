@@ -81,9 +81,10 @@ def look_archive(data: bytes, where: str, needles, shapes):
 
 def look_path(path, needles, shapes):
     if os.path.isdir(path):
+        base = os.path.dirname(os.path.abspath(path))   # the scan root's own name counts, the folders above it do not
         for d, dirs, files in os.walk(path):
             dirs[:] = [x for x in dirs if x != ".git"]
-            in_build = any(x in ("obj", "bin") for x in os.path.abspath(d).split(os.sep))
+            in_build = any(x in ("obj", "bin") for x in os.path.relpath(os.path.abspath(d), base).split(os.sep))
             for f in files:
                 fp = os.path.join(d, f)
                 if in_build and f.endswith((".pdb", ".dll", ".exe", ".so", ".dylib", ".nupkg", ".a", ".o")):
