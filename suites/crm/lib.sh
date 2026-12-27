@@ -73,11 +73,15 @@ api_body() { api "$@" | sed '$d'; }
 # run_hurl FILE : runs a file with the variables, appends its captures to the variables file; prints the short error text on failure. 0 = all asserts held.
 run_hurl() {
   local f="$SUITE/$1" out rc
-  out="$(hurl --json --no-color --error-format short --variables-file "$VARS" "$f" 2>"$STATE/hurl.err")"; rc=$?
+  out="$(hurl --json --no-color --error-format long --variables-file "$VARS" "$f" 2>"$STATE/hurl.err")"; rc=$?
   [[ -n "$out" ]] && jq -r '[.entries[]?.captures[]? | select(.value != null)] | .[] | "\(.name)=\(.value)"' <<<"$out" >> "$VARS" 2>/dev/null
   if [[ $rc -ne 0 ]]; then
-    LAST_ERROR="$(grep -v '^\s*$' "$STATE/hurl.err" | head -n 14 | tr '\n' ' ' | sed 's#--> [^ ]*/suites/#--> suites/#' | cut -c1-900)"
-    # a header of an error message can carry the request line only; tokens are never in it, but the redaction runs on the log anyway
+    # the assertion text (from "error:" on) and the response of the failing call (its status line, headers except Server/Date, and body); the "* curl ..." line of the long
+    # format carries the request headers, so it is dropped, and bearer tokens and JWTs are replaced in whatever is left
+    local assertion resp
+    assertion="$(awk '/^error:/{f=1} f' "$STATE/hurl.err" | grep -v '^\s*$' | head -n 14 | tr '\n' ' ' | sed 's#--> [^ ]*/suites/#--> suites/#' | cut -c1-700)"
+    resp="$(awk '/^HTTP\//{f=1} /^error:/{f=0} f' "$STATE/hurl.err" | grep -v -E '^(Server|Date|Content-Length|Connection|Set-Cookie|Authorization|Proxy-Authorization):|^\s*$' | head -n 40 | tr '\n' ' ')"
+    LAST_ERROR="$(printf '%s' "$assertion${resp:+ | response: $resp}" | sed -E 's/[Bb]earer +[A-Za-z0-9._~+\/=-]+/Bearer [redacted]/g; s/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[jwt]/g; s/eyJ[A-Za-z0-9_.-]*/[jwt]/g' | cut -c1-1500)"
   fi
   return $rc
 }
