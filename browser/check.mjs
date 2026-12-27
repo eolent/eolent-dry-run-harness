@@ -65,7 +65,8 @@ async function open(page, url) {
   const again = page.getByRole("button", { name: /^\s*sign in\b|^\s*log in\b|přihlásit/i }).first();
   if (!(await again.isVisible().catch(() => false))) return;
   await again.click();
-  const back = await page.waitForURL((u) => u.href.startsWith(web), { timeout: 30000 }).then(() => true, () => false);
+  // restored = the application's Sign in button is gone (the click goes to the identity provider and back); waitForURL would be true at once, the page is already on the application's origin
+  const back = await again.waitFor({ state: "hidden", timeout: 30000 }).then(() => true, () => false);
   if (!back) note(`${new URL(url).pathname}: the session was not restored after the page load (at ${new URL(page.url()).pathname})`);
   await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
 }
