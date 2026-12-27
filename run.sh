@@ -158,7 +158,7 @@ fi
 
 # 7 judge and record
 if [[ -x "$root/suites/crm/oracle.sh" ]]; then
-  env -i "${oracle_env[@]}" "$root/suites/crm/oracle.sh" --full > "$run/oracle.jsonl" 2> "$raw/oracle.err" || true
+  env -i "${oracle_env[@]}" TRANSCRIPT="$raw" "$root/suites/crm/oracle.sh" --full > "$run/oracle.jsonl" 2> "$raw/oracle.err" || true
 fi
 export LEAK_SECRET_DIRS="$idp_dir/.stack/secrets"
 # the key's exact value goes to the redaction and to the leak check, not only its shape
