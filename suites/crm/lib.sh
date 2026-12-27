@@ -73,10 +73,10 @@ api_body() { api "$@" | sed '$d'; }
 # run_hurl FILE : runs a file with the variables, appends its captures to the variables file; prints the short error text on failure. 0 = all asserts held.
 run_hurl() {
   local f="$SUITE/$1" out rc
-  out="$(hurl --json --no-color --error-format short --variables-file "$VARS" "$f" 2>"$STATE/hurl.err")"; rc=$?
+  out="$(hurl --json --no-color --error-format long --variables-file "$VARS" "$f" 2>"$STATE/hurl.err")"; rc=$?
   [[ -n "$out" ]] && jq -r '[.entries[]?.captures[]? | select(.value != null)] | .[] | "\(.name)=\(.value)"' <<<"$out" >> "$VARS" 2>/dev/null
   if [[ $rc -ne 0 ]]; then
-    LAST_ERROR="$(grep -v '^\s*$' "$STATE/hurl.err" | head -n 14 | tr '\n' ' ' | sed 's#--> [^ ]*/suites/#--> suites/#' | cut -c1-900)"
+    LAST_ERROR="$(grep -v '^\s*$' "$STATE/hurl.err" | head -n 40 | tr '\n' ' ' | sed 's#--> [^ ]*/suites/#--> suites/#' | cut -c1-1800)"
     # a header of an error message can carry the request line only; tokens are never in it, but the redaction runs on the log anyway
   fi
   return $rc
