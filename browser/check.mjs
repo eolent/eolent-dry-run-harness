@@ -67,7 +67,21 @@ async function heading(page, text) {
   return page.getByRole("heading", { name: new RegExp(`^\\s*${text}\\s*$`, "i") }).first().waitFor({ timeout: 20000 }).then(() => true, () => false);
 }
 
-const browser = await chromium.launch();
+// The browser of this Playwright version, else any Chromium of the machine's Playwright cache (a developer machine often holds another version), else the failure of the first try.
+async function launch() {
+  try { return await chromium.launch(); } catch (first) {
+    const cache = process.env.PLAYWRIGHT_BROWSERS_PATH || path.join(process.env.HOME || "", process.platform === "darwin" ? "Library/Caches/ms-playwright" : ".cache/ms-playwright");
+    const dirs = fs.existsSync(cache) ? fs.readdirSync(cache).filter((d) => /^chromium-\d+$/.test(d)).sort().reverse() : [];
+    for (const d of dirs) {
+      for (const rel of ["chrome-mac/Chromium.app/Contents/MacOS/Chromium", "chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium", "chrome-linux/chrome"]) {
+        const exe = path.join(cache, d, rel);
+        if (fs.existsSync(exe)) { try { return await chromium.launch({ executablePath: exe }); } catch {} }
+      }
+    }
+    throw first;
+  }
+}
+const browser = await launch();
 try {
   const ann = await newSession(browser, "ann");
   for (const p of PAGES) {

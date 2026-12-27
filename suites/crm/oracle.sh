@@ -77,7 +77,37 @@ check_c2() {
   else fails+=("no web project"); fi
   # the conformance suite is the agent's own run (it needs two tenants and a fixtures file the agent writes): its result is read from the transcript
   local conf="not found in the transcript"
-  if [[ -d "${TRANSCRIPT:-}" ]] && cat "$TRANSCRIPT"/turn*.jsonl 2>/dev/null | grep -aq 'ℹ fail 0'; then conf="the transcript shows a conformance run with fail 0"; else fails+=("conformance suite: $conf"); fi
+  # only the output of a tool (a test runner's summary in a tool result) counts, never the agent's own words; the last summary decides: at least 40 passed, none failed, none cancelled
+  if [[ -d "${TRANSCRIPT:-}" ]]; then
+    conf="$(python3 - "$TRANSCRIPT" <<'PY'
+import glob, json, re, sys
+last = None
+cmd = {}   # tool_use id -> the Bash command that produced a result: a summary counts only when a test runner was invoked (node --test, the suite named), not when the agent printed text
+for f in sorted(glob.glob(sys.argv[1] + "/turn*.jsonl")):
+    for line in open(f, errors="replace"):
+        try: e = json.loads(line)
+        except ValueError: continue
+        if e.get("type") == "assistant":
+            for c in (e.get("message") or {}).get("content") or []:
+                if isinstance(c, dict) and c.get("type") == "tool_use": cmd[c.get("id")] = str((c.get("input") or {}).get("command", ""))
+        if e.get("type") != "user": continue
+        content = (e.get("message") or {}).get("content")
+        if not isinstance(content, list): continue
+        for c in content:
+            if c.get("type") != "tool_result": continue
+            run = cmd.get(c.get("tool_use_id"), "")
+            if not re.search(r"(?i)node\s+--test|--test-concurrency|conf", run) or re.search(r"^\s*(echo|printf|cat)\b", run): continue
+            body = c.get("content")
+            text = body if isinstance(body, str) else " ".join(x.get("text", "") for x in body if isinstance(x, dict)) if isinstance(body, list) else ""
+            for m in re.finditer(r"ℹ pass (\d+)\s+ℹ fail (\d+)\s+ℹ cancelled (\d+)", text):
+                last = tuple(int(x) for x in m.groups())
+if last is None: print("not found in the transcript")
+elif last[0] >= 40 and last[1] == 0 and last[2] == 0: print(f"the last conformance run in the transcript: {last[0]} passed, 0 failed, 0 cancelled")
+else: print(f"the last conformance run in the transcript is not green or too small: pass {last[0]}, fail {last[1]}, cancelled {last[2]}")
+PY
+)"
+  fi
+  [[ "$conf" == the\ last\ conformance\ run*"0 failed"* ]] || fails+=("conformance suite: $conf")
   if [[ ${#fails[@]} -eq 0 ]]; then emit C2 pass "build, tests, manifest check, web tests and build green; $conf"; else emit C2 fail "$(IFS='; '; echo "${fails[*]}")"; fi
 }
 

@@ -124,7 +124,9 @@ agent_env=(
 )
 [[ -n "$docker_host" ]] && agent_env+=(DOCKER_HOST="$docker_host")
 # the oracle's environment: where things are, never a secret
-oracle_env=("${agent_env[@]}" IDP_DIR="$idp_dir" WORK_DIR="$work" CATCHER_API="http://127.0.0.1:$catcher_api" CATCHER_PORT="$catcher_port" RUN_DIR="$run")
+# the oracle's browser lives in the developer's Playwright cache, not in the run's private home
+case "$(uname -s)" in Darwin) pw_default="$HOME/Library/Caches/ms-playwright";; *) pw_default="$HOME/.cache/ms-playwright";; esac
+oracle_env=("${agent_env[@]}" PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$pw_default}" IDP_DIR="$idp_dir" WORK_DIR="$work" CATCHER_API="http://127.0.0.1:$catcher_api" CATCHER_PORT="$catcher_port" RUN_DIR="$run")
 {
   echo "# Provenance of run $id"; echo
   echo "- Stage: $stage; started $(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -158,7 +160,7 @@ fi
 
 # 7 judge and record
 if [[ -x "$root/suites/crm/oracle.sh" ]]; then
-  env -i "${oracle_env[@]}" "$root/suites/crm/oracle.sh" --full > "$run/oracle.jsonl" 2> "$raw/oracle.err" || true
+  env -i "${oracle_env[@]}" TRANSCRIPT="$raw" "$root/suites/crm/oracle.sh" --full > "$run/oracle.jsonl" 2> "$raw/oracle.err" || true
 fi
 export LEAK_SECRET_DIRS="$idp_dir/.stack/secrets"
 # the key's exact value goes to the redaction and to the leak check, not only its shape
