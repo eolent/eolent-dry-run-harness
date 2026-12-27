@@ -82,15 +82,21 @@ check_c2() {
     conf="$(python3 - "$TRANSCRIPT" <<'PY'
 import glob, json, re, sys
 last = None
+cmd = {}   # tool_use id -> the Bash command that produced a result: a summary counts only when a test runner was invoked (node --test, the suite named), not when the agent printed text
 for f in sorted(glob.glob(sys.argv[1] + "/turn*.jsonl")):
     for line in open(f, errors="replace"):
         try: e = json.loads(line)
         except ValueError: continue
+        if e.get("type") == "assistant":
+            for c in (e.get("message") or {}).get("content") or []:
+                if isinstance(c, dict) and c.get("type") == "tool_use": cmd[c.get("id")] = str((c.get("input") or {}).get("command", ""))
         if e.get("type") != "user": continue
         content = (e.get("message") or {}).get("content")
         if not isinstance(content, list): continue
         for c in content:
             if c.get("type") != "tool_result": continue
+            run = cmd.get(c.get("tool_use_id"), "")
+            if not re.search(r"(?i)node\s+--test|--test-concurrency|conf", run) or re.search(r"^\s*(echo|printf|cat)\b", run): continue
             body = c.get("content")
             text = body if isinstance(body, str) else " ".join(x.get("text", "") for x in body if isinstance(x, dict)) if isinstance(body, list) else ""
             for m in re.finditer(r"ℹ pass (\d+)\s+ℹ fail (\d+)\s+ℹ cancelled (\d+)", text):
