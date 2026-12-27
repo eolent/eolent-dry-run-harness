@@ -118,6 +118,7 @@ class Run:
         self.t0 = now()
         self.stop = None           # reason, when the run is stopped
         self.void = False
+        self.api_errors = 0
         self.isolation = []
 
     def over_cap(self):
@@ -199,6 +200,11 @@ class Run:
                 bad = isolation_breach(t["init"])
                 t.pop("init", None)
                 turns.append(t)
+                # the model API could not be reached (a dead proxy, no network): every turn would repeat the same error for the whole time limit
+                self.api_errors = self.api_errors + 1 if str(t.get("result", "")).startswith("API Error") else 0
+                if self.api_errors >= 2:
+                    self.void, self.stop = True, "the model API was unreachable in two turns in a row (void: a fault of the harness or the network, not of the product)"
+                    break
                 if bad:
                     self.isolation, self.void, self.stop = bad, True, "isolation breach (void): " + "; ".join(bad)
                     break

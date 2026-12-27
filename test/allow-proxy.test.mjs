@@ -44,3 +44,18 @@ test("a refused plain request answers 403", async () => {
   server.close();
   assert.match(answer, /^HTTP\/1\.1 403/);
 });
+
+test("a client that resets its connection does not kill the proxy", async () => {
+  const server = createProxy({});
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const port = server.address().port;
+  for (const first of ["CONNECT github.com:443 HTTP/1.1\r\n\r\n", "CONNECT api.nuget.org:443 HTTP/1.1\r\n\r\n", "GARBAGE\r\n\r\n"]) {
+    await new Promise((resolve) => {
+      const s = net.connect(port, "127.0.0.1", () => { s.write(first); s.resetAndDestroy(); setTimeout(resolve, 50); });
+      s.on("error", () => {});
+    });
+  }
+  const alive = await new Promise((resolve) => { const s = net.connect(port, "127.0.0.1", () => { s.destroy(); resolve(true); }); s.on("error", () => resolve(false)); });
+  server.close();
+  assert.ok(alive);
+});

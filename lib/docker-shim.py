@@ -43,14 +43,18 @@ def project_allowed(p):
     return bool(p) and any(p == a or p.startswith(a) for a in ALLOWED)
 
 def own_volume_readonly(spec):
-    """`name:/path:ro` where name is a named volume (never a path) of an allowed compose project (`<project>_<volume>`)."""
+    """`name:/path:ro` where name is a named volume (never a path) of an allowed compose project (`<project>_<volume>`) and a plain local one (no driver options)."""
     parts = spec.split(":")
     if len(parts) != 3 or parts[2] != "ro" or not parts[1].startswith("/"):
         return False
     name = parts[0]
     if not name or name[0] in "/.~" or "/" in name or "_" not in name:
         return False
-    return project_allowed(name.split("_", 1)[0])
+    if not project_allowed(name.split("_", 1)[0]):
+        return False
+    # a plain local volume only: a volume created with driver options can be a bind of a folder of the machine
+    r = real("volume", "inspect", "--format", "{{.Driver}} {{len .Options}}", name)
+    return r.returncode == 0 and r.stdout.strip() == "local 0"
 
 def labels_of(kind, ident):
     r = real(kind, "inspect", "--format", "{{json .Config.Labels}}" if kind == "container" else "{{json .Labels}}", ident)

@@ -74,6 +74,12 @@ class StopRules(unittest.TestCase):
         self.assertIn("claude.ai connector", r.stop)
         self.assertEqual(len(r.steps), 1)
 
+    def test_an_unreachable_model_api_is_void_after_two_turns(self):
+        err = {"cost": 0.0, "text": "API Error: Connection refused (ECONNREFUSED)"}
+        r = run_with([err, err, err, err], [(1, "one"), (2, "two")])
+        self.assertTrue(r.void)
+        self.assertIn("unreachable", r.stop)
+
     def test_application_mcp_server_is_fine(self):
         self.assertEqual(driver.isolation_breach({"mcp_servers": [{"name": "eolent", "status": "connected", "source": "project"}], "tools": ["mcp__eolent__search_docs", "Bash"]}), [])
         self.assertTrue(driver.isolation_breach({"mcp_servers": [], "tools": ["mcp__claude_ai_Gmail__search"]}))
