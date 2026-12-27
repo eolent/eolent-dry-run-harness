@@ -30,6 +30,7 @@ The rules in one place: [docs/run-rules.md](docs/run-rules.md). The plan: `CRM-R
 test/run-all.sh                                   # the harness's own tests, no agent, no key
 ./run.sh crm-r5 --no-agent                        # everything around the agent, no model call
 DRYRUN_CONFIRM=yes DRYRUN_KEY_FILE=<file> ./run.sh crm-r5   # a run (spends up to 30 USD)
+DRYRUN_AUTH=subscription DRYRUN_CONFIRM=yes DRYRUN_KEY_FILE=<token file> ./run.sh crm-r5   # the same, on a subscription (token from `claude setup-token`)
 ```
 
 A run is recorded under `runs/<id>/` (git-ignored; a record is committed on purpose, after redaction, a clean leak check and the owner's yes).

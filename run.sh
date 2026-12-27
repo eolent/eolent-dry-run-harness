@@ -138,7 +138,13 @@ oracle_env=("${agent_env[@]}" IDP_DIR="$idp_dir" WORK_DIR="$work" CATCHER_API="h
 # 6 the agent
 if [[ $agent -eq 1 ]]; then
   say "starting the agent (cap $cap USD)"
-  key_env=(ANTHROPIC_API_KEY="$(tr -d '[:space:]' < "$DRYRUN_KEY_FILE")")
+  # DRYRUN_AUTH=subscription: the file holds a token from `claude setup-token` and the run counts against that subscription's usage
+  # (the cap is still enforced by the driver from total_cost_usd; the subscription's own limits apply on top). Default: an API key.
+  if [[ "${DRYRUN_AUTH:-apikey}" == subscription ]]; then
+    key_env=(CLAUDE_CODE_OAUTH_TOKEN="$(tr -d '[:space:]' < "$DRYRUN_KEY_FILE")")
+  else
+    key_env=(ANTHROPIC_API_KEY="$(tr -d '[:space:]' < "$DRYRUN_KEY_FILE")")
+  fi
   env -i "${agent_env[@]}" "${key_env[@]}" \
     LEAK_SECRET_DIRS="" python3 "$root/lib/driver.py" --claude "$claude" --plugin-dir "$plugin/plugins/eolent" --work "$work" --raw "$raw" \
       --goals "$root/stages/$stage.md" --model "$model" --cap-usd "$cap" --sandbox-policy "$root/lib/no-smtp.sb" \
