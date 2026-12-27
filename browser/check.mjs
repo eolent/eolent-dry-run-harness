@@ -58,6 +58,19 @@ async function signIn(page, who) {
   await page.waitForURL((u) => u.href.startsWith(web), { timeout: 30000 });
 }
 
+// A full page load can drop the application's in-memory session: if the application shows its own Sign in button again, click it (the identity provider's session cookie answers without a form).
+async function open(page, url) {
+  await page.goto(url);
+  await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});   // the shell renders after the load event; no fixed wait
+  const again = page.getByRole("button", { name: /^\s*sign in\b|^\s*log in\b|přihlásit/i }).first();
+  if (!(await again.isVisible().catch(() => false))) return;
+  await again.click();
+  // restored = the application's Sign in button is gone (the click goes to the identity provider and back); waitForURL would be true at once, the page is already on the application's origin
+  const back = await again.waitFor({ state: "hidden", timeout: 30000 }).then(() => true, () => false);
+  if (!back) note(`${new URL(url).pathname}: the session was not restored after the page load (at ${new URL(page.url()).pathname})`);
+  await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+}
+
 async function newSession(browser, who) {
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -97,8 +110,8 @@ async function launch() {
 const browser = await launch();
 try {
   const ann = await newSession(browser, "ann");
-  for (const p of PAGES) {
-    await ann.page.goto(web + p.route);
+  for (const p of PAGES.filter((x) => x.route !== "/reports")) {   // the reports are the manager's (task: "Bob gets both reports"): they are checked as Bob below
+    await open(ann.page, web + p.route);
     if (!(await heading(ann.page, p.heading))) {
       const seen = await ann.page.evaluate(() => ({ h: [...document.querySelectorAll("h1,h2,h3,[role=heading]")].map((x) => x.textContent.trim()).filter(Boolean).slice(0, 4), t: (document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 120) })).catch(() => ({ h: [], t: "" }));
       note(`${p.route}: no heading "${p.heading}" (at ${new URL(ann.page.url()).pathname}; headings: ${seen.h.join(" | ") || "none"}; text: "${seen.t.replace(/[^\s@]+@[^\s@]+/g, "[email]")}")`);
@@ -107,7 +120,7 @@ try {
   // Dana's lead, converted: the list's default view leaves converted leads out, so the status filter is used when there is one
   const name = process.env.C14_LEAD_NAME;
   if (name) {
-    await ann.page.goto(web + "/leads");
+    await open(ann.page, web + "/leads");
     const status = ann.page.getByLabel(/status/i).first();
     if (await status.count()) { await status.selectOption({ label: "Converted" }).catch(() => {}); }
     // the lead's own row (the innermost row or item holding its name) says converted
@@ -117,7 +130,7 @@ try {
   }
   // the board: the Won column holds the 120 000 CZK deal
   if (process.env.C14_DEAL_NAME) {
-    await ann.page.goto(web + "/board");
+    await open(ann.page, web + "/board");
     await heading(ann.page, "Pipeline board");
     // the column: the innermost block that holds both the Won heading and the deal's name
     const won = ann.page.locator("section, article, [role=group], [role=region], li").filter({ has: ann.page.getByText(/^\s*won\b/i) }).filter({ hasText: process.env.C14_DEAL_NAME }).last();
@@ -126,27 +139,38 @@ try {
   }
   // the deal's page: the call, the task and the e-mail on its timeline
   if (process.env.C14_OPP_ID && process.env.C14_SUFFIX) {
-    await ann.page.goto(`${web}/deals/${process.env.C14_OPP_ID}`);
+    await open(ann.page, `${web}/deals/${process.env.C14_OPP_ID}`);
     for (const t of [`Intro call ${process.env.C14_SUFFIX}`, `Follow up ${process.env.C14_SUFFIX}`]) {
       if (!(await ann.page.getByText(t).first().waitFor({ timeout: 15000 }).then(() => true, () => false))) note(`deal page: "${t}" is not on the timeline`);
     }
     if (!(await ann.page.getByText(/e-?mail/i).first().isVisible().catch(() => false))) note("deal page: no e-mail on the timeline");
   }
-  // the reports page shows figures
-  await ann.page.goto(web + "/reports");
-  if (!/\d/.test(await ann.page.locator("main, body").first().innerText())) note("/reports: shows no figures");
   if (ann.errors.length) note(`console errors as Ann: ${ann.errors.slice(0, 2).join(" | ")}`);
   await ann.context.close();
+
+  // the manager's reports page: its heading and figures
+  const bob = await newSession(browser, "bob");
+  const reports = PAGES.find((x) => x.route === "/reports");
+  if (reports) {
+    await open(bob.page, web + reports.route);
+    if (!(await heading(bob.page, reports.heading))) {
+      const seen = await bob.page.evaluate(() => ({ h: [...document.querySelectorAll("h1,h2,h3,[role=heading]")].map((x) => x.textContent.trim()).filter(Boolean).slice(0, 4), t: (document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 120) })).catch(() => ({ h: [], t: "" }));
+      note(`/reports as Bob: no heading "${reports.heading}" (at ${new URL(bob.page.url()).pathname}; headings: ${seen.h.join(" | ") || "none"}; text: "${seen.t.replace(/[^\s@]+@[^\s@]+/g, "[email]")}")`);
+    }
+    if (!/\d/.test(await bob.page.locator("main, body").first().innerText())) note("/reports as Bob: shows no figures");
+  }
+  if (bob.errors.length) note(`console errors as Bob: ${bob.errors.slice(0, 2).join(" | ")}`);
+  await bob.context.close();
 
   // Carol reads and cannot create
   const carol = await newSession(browser, "carol");
   for (const [route, button] of [["/leads", /new lead/i], ["/deals", /new deal/i]]) {
-    await carol.page.goto(web + route);
+    await open(carol.page, web + route);
     await carol.page.getByRole("heading").first().waitFor({ timeout: 20000 }).catch(() => {});
     if (await carol.page.getByRole("button", { name: button }).count()) note(`Carol sees the create button on ${route}`);
   }
   if (process.env.C14_OPP_ID) {
-    await carol.page.goto(`${web}/deals/${process.env.C14_OPP_ID}`);
+    await open(carol.page, `${web}/deals/${process.env.C14_OPP_ID}`);
     await carol.page.getByRole("heading").first().waitFor({ timeout: 20000 }).catch(() => {});
     if (await carol.page.getByRole("button", { name: /send e-?mail/i }).count()) note("Carol sees the e-mail button on the deal");
   }
