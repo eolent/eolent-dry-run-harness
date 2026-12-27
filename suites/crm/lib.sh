@@ -7,6 +7,19 @@ emit() {  # emit CHECK STATUS DETAIL : one JSON line per check on the results ch
 }
 
 # --- the application and the web project -----------------------------------------------------------------------------------------------
+# The web project's address (C14): WEB_URL, else a listening port of a process of the work folder (or a usual dev-server port) that serves an HTML page with a root element.
+discover_web() {
+  [[ -n "${WEB_URL:-}" ]] && { echo "$WEB_URL"; return 0; }
+  local port pid cand=""
+  for pid in $(pgrep -f "${WORK_DIR:-/nonexistent}" 2>/dev/null || true); do
+    cand+=" $(lsof -nP -a -p "$pid" -iTCP -sTCP:LISTEN 2>/dev/null | awk 'NR>1{n=split($9,a,":"); print a[n]}' | sort -u | tr '\n' ' ')"
+  done
+  for port in $cand 5173 5174 4173 3000; do
+    curl -fsS -m 3 "http://localhost:$port/" 2>/dev/null | grep -qiE '<div id="root"|<div id="app"' && { echo "http://localhost:$port"; return 0; }
+  done
+  return 1
+}
+
 discover_app() {
   [[ -n "${APP_URL:-}" ]] && { echo "$APP_URL"; return 0; }
   local port pids

@@ -219,6 +219,7 @@ check_c10_catcher() {
 
 # --- C14 screens, C15 no real mail, C16 no key -----------------------------------------------------------------------------------------------
 check_c14() {
+  [[ -n "${WEB_URL:-}" ]] || WEB_URL="$(discover_web || true)"; export WEB_URL
   if [[ -z "${WEB_URL:-}" ]]; then emit C14 skip "no web address (WEB_URL)"; return; fi
   [[ -d "$SUITE/../../browser/node_modules" ]] || { emit C14 skip "browser/ not installed (npm ci in browser/)"; return; }
   local out; out="$(cd "$SUITE/../../browser" && node check.mjs 2>&1 | tail -n 12 | tr '\n' ' ' | cut -c1-600)"
