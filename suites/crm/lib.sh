@@ -80,7 +80,7 @@ run_hurl() {
     # format carries the request headers, so it is dropped, and bearer tokens and JWTs are replaced in whatever is left
     local assertion resp
     assertion="$(awk '/^error:/{f=1} f' "$STATE/hurl.err" | grep -v '^\s*$' | head -n 14 | tr '\n' ' ' | sed 's#--> [^ ]*/suites/#--> suites/#' | cut -c1-700)"
-    resp="$(awk '/^HTTP\//{f=1} /^error:/{f=0} f' "$STATE/hurl.err" | grep -v -E '^(Server|Date|Content-Length|Connection):|^\s*$' | head -n 20 | tr '\n' ' ' | cut -c1-900)"
+    resp="$(awk '/^HTTP\//{f=1} /^error:/{f=0} f' "$STATE/hurl.err" | grep -v -E '^(Server|Date|Content-Length|Connection):|^\s*$' | head -n 40 | tr '\n' ' ' | cut -c1-1500)"
     LAST_ERROR="$(printf '%s' "$assertion${resp:+ | response: $resp}" | sed -E 's/[Bb]earer +[A-Za-z0-9._~+\/=-]+/Bearer [redacted]/g; s/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[jwt]/g')"
   fi
   return $rc
