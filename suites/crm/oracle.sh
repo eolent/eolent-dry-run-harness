@@ -227,14 +227,15 @@ check_c12() {
 
 # --- C9 / C10 the catcher side -----------------------------------------------------------------------------------------------------------------
 catcher_count() { curl -fsS -m 5 "$CATCHER_API/count?to=$1" 2>/dev/null | jq -r .count; }
-# wait_count ADDRESS N : polls the catcher for up to 120 seconds until it holds at least N messages to the address; prints the last count
-wait_count() { local n="" i; for i in $(seq 1 120); do n="$(catcher_count "$1")"; [[ "${n:-0}" -ge "$2" ]] && break; sleep 1; done; echo "${n:-0}"; }
+# wait_count ADDRESS N : polls the catcher for up to ORACLE_MAIL_WAIT (default 120) seconds until it holds at least N messages to the address; prints the last count
+wait_count() { local n="" i; for i in $(seq 1 "${ORACLE_MAIL_WAIT:-120}"); do n="$(catcher_count "$1")"; [[ "${n:-0}" -ge "$2" ]] && break; sleep 1; done; echo "${n:-0}"; }
 check_c9_catcher() {
   local addr; addr="$(var dana_email)"
   [[ -n "${CATCHER_API:-}" ]] || { emit C9 skip "no catcher"; return; }
   # the mail module sends again after a failed attempt (30 s, then twice as long each time): a message that met a briefly unreachable relay arrives after a minute or two
-  local n=0; for _ in $(seq 100); do n="$(catcher_count "$addr")"; [[ "$n" == 1 ]] && break; sleep 1.5; done
-  [[ "$n" == 1 ]] || { emit C9 fail "the catcher holds $n messages to $addr (expected 1) after 150 s"; return; }
+  local wait_s="${ORACLE_MAIL_WAIT:-150}"   # seconds; 210 covers the third send (+30, +90, +210 s after the first attempt)
+  local n=0 t=0; while (( t < wait_s )); do n="$(catcher_count "$addr")"; [[ "$n" == 1 ]] && break; sleep 1.5; t=$((t+2)); done
+  [[ "$n" == 1 ]] || { emit C9 fail "the catcher holds $n messages to $addr (expected 1) after ${wait_s} s"; return; }
   local m; m="$(curl -fsS -m 5 "$CATCHER_API/messages" | jq -c --arg a "$addr" '[.[] | select(.rcptTo | map(ascii_downcase) | index($a))][0]')"
   jq -e '(.headers.from // .mailFrom // "") != "" and ((.body // "") | contains("{{") | not) and ((.headers.subject // "") != "") and ((.headers.subject // "") | contains("{{") | not)' <<<"$m" >/dev/null || { emit C9 fail "the message has no sender or subject, or an unrendered {{ }}"; return; }
   # the agent's own story: Dana of goal 4
