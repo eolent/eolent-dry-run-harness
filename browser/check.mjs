@@ -58,10 +58,10 @@ async function signIn(page, who) {
   await page.waitForURL((u) => u.href.startsWith(web), { timeout: 30000 });
 }
 
-// A full page load can drop the application's in-memory session: if the application shows its own Sign in button again, click it (the identity provider's session cookie answers without a form).
 // The console errors of a session for the note: the paths of failed requests first (a console "Failed to load resource" does not say which), then the other messages; each once, at most six.
 const shown = (errors) => [...new Set([...errors.filter((e) => /^\d{3} \//.test(e)), ...errors.filter((e) => !/^\d{3} \//.test(e))])].slice(0, 6).join(" | ");
 
+// A full page load can drop the application's in-memory session: if the application shows its own Sign in button again, click it (the identity provider's session cookie answers without a form).
 async function open(page, url) {
   await page.goto(url);
   await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});   // the shell renders after the load event; no fixed wait
