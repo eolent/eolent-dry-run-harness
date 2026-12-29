@@ -228,7 +228,7 @@ check_c12() {
 # --- C9 / C10 the catcher side -----------------------------------------------------------------------------------------------------------------
 catcher_count() { curl -fsS -m 5 "$CATCHER_API/count?to=$1" 2>/dev/null | jq -r .count; }
 # wait_count ADDRESS N : polls the catcher for up to ORACLE_MAIL_WAIT (default 210) seconds until it holds at least N messages to the address; prints the last count
-wait_count() { local n="" i; for i in $(seq 1 "${ORACLE_MAIL_WAIT:-210}"); do n="$(catcher_count "$1")"; [[ "${n:-0}" -ge "$2" ]] && break; sleep 1; done; echo "${n:-0}"; }
+wait_count() { local n="" start=$SECONDS; while (( SECONDS - start < ${ORACLE_MAIL_WAIT:-210} )); do n="$(catcher_count "$1")"; [[ "${n:-0}" -ge "$2" ]] && break; sleep 1; done; echo "${n:-0}"; }
 check_c9_catcher() {
   local addr; addr="$(var dana_email)"
   [[ -n "${CATCHER_API:-}" ]] || { emit C9 skip "no catcher"; return; }
