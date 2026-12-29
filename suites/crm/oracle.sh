@@ -234,7 +234,7 @@ check_c9_catcher() {
   [[ -n "${CATCHER_API:-}" ]] || { emit C9 skip "no catcher"; return; }
   # the mail module sends again after a failed attempt (30 s, then twice as long each time): a message that met a briefly unreachable relay arrives after a minute or two
   local wait_s="${ORACLE_MAIL_WAIT:-150}"   # seconds; 210 covers the third send (+30, +90, +210 s after the first attempt)
-  local n=0 t=0; while (( t < wait_s )); do n="$(catcher_count "$addr")"; [[ "$n" == 1 ]] && break; sleep 1.5; t=$((t+2)); done
+  local n=0 start=$SECONDS; while (( SECONDS - start < wait_s )); do n="$(catcher_count "$addr")"; [[ "$n" == 1 ]] && break; sleep 1.5; done
   [[ "$n" == 1 ]] || { emit C9 fail "the catcher holds $n messages to $addr (expected 1) after ${wait_s} s"; return; }
   local m; m="$(curl -fsS -m 5 "$CATCHER_API/messages" | jq -c --arg a "$addr" '[.[] | select(.rcptTo | map(ascii_downcase) | index($a))][0]')"
   jq -e '(.headers.from // .mailFrom // "") != "" and ((.body // "") | contains("{{") | not) and ((.headers.subject // "") != "") and ((.headers.subject // "") | contains("{{") | not)' <<<"$m" >/dev/null || { emit C9 fail "the message has no sender or subject, or an unrendered {{ }}"; return; }
