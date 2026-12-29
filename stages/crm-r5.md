@@ -32,3 +32,5 @@ Find the audit entries of the conversion and of the deal won.
 ## Goal 6
 
 Run the application's tests and the conformance suite until they are green. The hub's files that the suite needs are in `{{HUB_DIR}}` (a checkout; the network is limited, so use it instead of cloning).
+
+When you have finished all six goals, the application (the host and the web project, at the web address you showed) must still be running: start both detached from your session so that they keep running after your session ends, and do not stop or restart them after the last goal.

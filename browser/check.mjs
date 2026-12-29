@@ -76,6 +76,8 @@ async function newSession(browser, who) {
   const page = await context.newPage();
   const errors = [];
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text().slice(0, 160)); });
+  // a failed load says only "Failed to load resource": record which path (no query, no host) answered 4xx/5xx
+  page.on("response", (r) => { if (r.status() >= 400) { try { errors.push(`${r.status()} ${new URL(r.url()).pathname}`.slice(0, 160)); } catch {} } });
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 160)));
   await signIn(page, who);
   return { page, errors, context };
