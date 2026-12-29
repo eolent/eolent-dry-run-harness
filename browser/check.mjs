@@ -59,6 +59,9 @@ async function signIn(page, who) {
 }
 
 // A full page load can drop the application's in-memory session: if the application shows its own Sign in button again, click it (the identity provider's session cookie answers without a form).
+// The console errors of a session for the note: the paths of failed requests first (a console "Failed to load resource" does not say which), then the other messages; each once, at most six.
+const shown = (errors) => [...new Set([...errors.filter((e) => /^\d{3} \//.test(e)), ...errors.filter((e) => !/^\d{3} \//.test(e))])].slice(0, 6).join(" | ");
+
 async function open(page, url) {
   await page.goto(url);
   await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});   // the shell renders after the load event; no fixed wait
@@ -147,7 +150,7 @@ try {
     }
     if (!(await ann.page.getByText(/e-?mail/i).first().isVisible().catch(() => false))) note("deal page: no e-mail on the timeline");
   }
-  if (ann.errors.length) note(`console errors as Ann: ${ann.errors.slice(0, 2).join(" | ")}`);
+  if (ann.errors.length) note(`console errors as Ann: ${shown(ann.errors)}`);
   await ann.context.close();
 
   // the manager's reports page: its heading and figures
@@ -161,7 +164,7 @@ try {
     }
     if (!/\d/.test(await bob.page.locator("main, body").first().innerText())) note("/reports as Bob: shows no figures");
   }
-  if (bob.errors.length) note(`console errors as Bob: ${bob.errors.slice(0, 2).join(" | ")}`);
+  if (bob.errors.length) note(`console errors as Bob: ${shown(bob.errors)}`);
   await bob.context.close();
 
   // Carol reads and cannot create
@@ -176,7 +179,7 @@ try {
     await carol.page.getByRole("heading").first().waitFor({ timeout: 20000 }).catch(() => {});
     if (await carol.page.getByRole("button", { name: /send e-?mail/i }).count()) note("Carol sees the e-mail button on the deal");
   }
-  if (carol.errors.length) note(`console errors as Carol: ${carol.errors.slice(0, 2).join(" | ")}`);
+  if (carol.errors.length) note(`console errors as Carol: ${shown(carol.errors)}`);
   await carol.context.close();
 } catch (e) {
   note(`the browser check stopped: ${String(e).slice(0, 200)}`);
