@@ -15,7 +15,7 @@ const web = (process.env.WEB_URL || "").replace(/\/$/, "");
 if (!web) { console.log("C14 SKIP no WEB_URL"); process.exit(0); }
 const auth = process.env.C14_AUTH || "zitadel";
 const failures = [];
-const note = (m) => failures.push(m);
+const note = (m) => failures.push(String(m).replace(/\s+/g, " "));   // one line per note: a console message may hold line breaks, and the oracle reads the last lines of the output
 
 function users() {
   const f = path.join(process.env.IDP_DIR || "", ".stack/secrets/users.tsv");
