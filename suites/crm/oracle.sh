@@ -141,7 +141,8 @@ prepare() {
   setvar pipeline_id "$(jq -r .id "$STATE/pipeline.json")"
   for s in proposal won lost qualified negotiation; do setvar "stage_${s}_id" "$(jq -r --arg s "$s" '.stages[] | select((.name|ascii_downcase)==$s) | .id' "$STATE/pipeline.json" | head -1)"; done
   setvar ann_can_reopen "$(api_body ann GET /api/v1/me/access | jq -r '(.permissions // []) | index("Crm.Opportunities.Reopen") != null')"
-  local tpl; tpl="$(api_body ann GET /api/v1/crm/email-templates | jq -r '[.items[]? | select(.active)] | .[0].id // empty')"
+  # the e-mail goes to a person: a template that merges a lead field (a smoke-test template of the agent) is refused by the module for a person, so a template without lead fields comes first
+  local tpl; tpl="$(api_body ann GET /api/v1/crm/email-templates | jq -r '[.items[]? | select(.active)] | (map(select((tojson | contains("{{lead.")) | not)) + .) | .[0].id // empty')"
   if [[ -n "$tpl" ]]; then setvar template_id "$tpl"; else NO_TEMPLATE=1; setvar template_id "00000000-0000-0000-0000-000000000000"; fi
   return 0
 }
